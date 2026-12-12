@@ -1,11 +1,19 @@
 import { LogoutLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
-export default async function Layout({ children }: { children: ReactNode }) {
+async function AccountGreeting() {
   const { getUser } = getKindeServerSession();
   const user = await getUser();
 
+  return (
+    <span className="text-muted-foreground">
+      Welcome, {user?.given_name || "User"}
+    </span>
+  );
+}
+
+export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col min-h-screen bg-background">
       {/* Header */}
@@ -18,9 +26,13 @@ export default async function Layout({ children }: { children: ReactNode }) {
 
               {/* User Info and Logout */}
               <div className="flex items-center gap-6">
-                <span className="text-muted-foreground">
-                  Welcome, {user?.given_name || "User"}
-                </span>
+                <Suspense
+                  fallback={
+                    <span className="text-muted-foreground">Welcome, User</span>
+                  }
+                >
+                  <AccountGreeting />
+                </Suspense>
                 <LogoutLink className="text-muted-foreground hover:text-primary transition-colors">
                   Log out
                 </LogoutLink>

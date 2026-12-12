@@ -41,9 +41,11 @@ export async function getAllUniversities() {
 }
 
 export async function getUniversityById(university_id: number) {
-  try {
-    console.log("uniId", university_id); // Log the university_id for debugging
+  if (!Number.isInteger(university_id) || university_id <= 0) {
+    return null;
+  }
 
+  try {
     // Query the university with average rating from reviews
     const result = await db
       .select({

@@ -1,66 +1,92 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-body {
-  font-family: Arial, Helvetica, sans-serif;
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: hsl(220 20% 97%);
+  --foreground: hsl(220 80% 5%);
+  --card: hsl(220 20% 98%);
+  --card-foreground: hsl(220 80% 5%);
+  --popover: hsl(220 20% 98%);
+  --popover-foreground: hsl(220 80% 5%);
+  --primary: hsl(320 100% 50%);
+  --primary-foreground: hsl(320 100% 98%);
+  --secondary: hsl(180 100% 50%);
+  --secondary-foreground: hsl(180 100% 10%);
+  --muted: hsl(220 20% 90%);
+  --muted-foreground: hsl(220 20% 40%);
+  --accent: hsl(65 100% 50%);
+  --accent-foreground: hsl(65 100% 10%);
+  --destructive: hsl(0 100% 50%);
+  --destructive-foreground: hsl(0 100% 98%);
+  --border: hsl(220 20% 80%);
+  --input: hsl(220 20% 80%);
+  --ring: hsl(320 100% 50%);
+  --radius: 0.5rem;
+  --chart-1: hsl(320 100% 50%);
+  --chart-2: hsl(180 100% 50%);
+  --chart-3: hsl(65 100% 50%);
+  --chart-4: hsl(260 100% 50%);
+  --chart-5: hsl(30 100% 50%);
 }
 
-@layer base {
-  :root {
-    --background: 220 20% 97%;
-    --foreground: 220 80% 5%;
-    --card: 220 20% 98%;
-    --card-foreground: 220 80% 5%;
-    --popover: 220 20% 98%;
-    --popover-foreground: 220 80% 5%;
-    --primary: 320 100% 50%;
-    --primary-foreground: 320 100% 98%;
-    --secondary: 180 100% 50%;
-    --secondary-foreground: 180 100% 10%;
-    --muted: 220 20% 90%;
-    --muted-foreground: 220 20% 40%;
-    --accent: 65 100% 50%;
-    --accent-foreground: 65 100% 10%;
-    --destructive: 0 100% 50%;
-    --destructive-foreground: 0 100% 98%;
-    --border: 220 20% 80%;
-    --input: 220 20% 80%;
-    --ring: 320 100% 50%;
-    --radius: 0.5rem;
-    --chart-1: 320 100% 50%;
-    --chart-2: 180 100% 50%;
-    --chart-3: 65 100% 50%;
-    --chart-4: 260 100% 50%;
-    --chart-5: 30 100% 50%;
-  }
+.dark {
+  --background: hsl(220 80% 5%);
+  --foreground: hsl(220 20% 98%);
+  --card: hsl(220 80% 7%);
+  --card-foreground: hsl(220 20% 98%);
+  --popover: hsl(220 80% 7%);
+  --popover-foreground: hsl(220 20% 98%);
+  --primary: hsl(320 100% 60%);
+  --primary-foreground: hsl(320 100% 10%);
+  --secondary: hsl(180 100% 60%);
+  --secondary-foreground: hsl(180 100% 10%);
+  --muted: hsl(220 80% 20%);
+  --muted-foreground: hsl(220 20% 70%);
+  --accent: hsl(65 100% 60%);
+  --accent-foreground: hsl(65 100% 10%);
+  --destructive: hsl(0 100% 60%);
+  --destructive-foreground: hsl(0 100% 10%);
+  --border: hsl(220 80% 30%);
+  --input: hsl(220 80% 30%);
+  --ring: hsl(320 100% 60%);
+  --chart-1: hsl(320 100% 60%);
+  --chart-2: hsl(180 100% 60%);
+  --chart-3: hsl(65 100% 60%);
+  --chart-4: hsl(260 100% 60%);
+  --chart-5: hsl(30 100% 60%);
+}
 
-  .dark {
-    --background: 220 80% 5%;
-    --foreground: 220 20% 98%;
-    --card: 220 80% 7%;
-    --card-foreground: 220 20% 98%;
-    --popover: 220 80% 7%;
-    --popover-foreground: 220 20% 98%;
-    --primary: 320 100% 60%;
-    --primary-foreground: 320 100% 10%;
-    --secondary: 180 100% 60%;
-    --secondary-foreground: 180 100% 10%;
-    --muted: 220 80% 20%;
-    --muted-foreground: 220 20% 70%;
-    --accent: 65 100% 60%;
-    --accent-foreground: 65 100% 10%;
-    --destructive: 0 100% 60%;
-    --destructive-foreground: 0 100% 10%;
-    --border: 220 80% 30%;
-    --input: 220 80% 30%;
-    --ring: 320 100% 60%;
-    --chart-1: 320 100% 60%;
-    --chart-2: 180 100% 60%;
-    --chart-3: 65 100% 60%;
-    --chart-4: 260 100% 60%;
-    --chart-5: 30 100% 60%;
-  }
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -69,5 +95,6 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+    font-family: Arial, Helvetica, sans-serif;
   }
 }

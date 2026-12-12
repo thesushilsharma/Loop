@@ -1,7 +1,10 @@
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { SiGithub, SiLinkedin } from "react-icons/si";
 
-export function Footer() {
+export async function Footer() {
+  "use cache";
+  cacheLife("days");
   const currentYear = new Date().getFullYear();
 
   return (

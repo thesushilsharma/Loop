@@ -1,15 +1,34 @@
+import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StarRating } from "@/components/ui/star-rating";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getUniversityById } from "@/drizzle/queries/uni";
 
-export default async function UniversityDetail({
+function UniversityDetailSkeleton() {
+  return (
+    <div className="container mx-auto px-4 py-8 space-y-8">
+      <Skeleton className="h-10 w-64 mx-auto" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Skeleton className="md:col-span-2 h-64 md:h-80 rounded-lg" />
+        <Skeleton className="h-40 rounded-lg" />
+      </div>
+      <Skeleton className="h-48 w-full rounded-lg" />
+    </div>
+  );
+}
+
+async function UniversityContent({
   params,
 }: {
-  params: { uniId: string };
+  params: Promise<{ uniId: string }>;
 }) {
-  const { uniId } = params;
-  const university = await getUniversityById(Number(uniId));
+  const { uniId } = await params;
+  const parsedUniId = Number(uniId);
+  const university =
+    Number.isInteger(parsedUniId) && parsedUniId > 0
+      ? await getUniversityById(parsedUniId)
+      : null;
 
   if (!university) {
     return (
@@ -148,5 +167,17 @@ export default async function UniversityDetail({
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+export default function UniversityDetail({
+  params,
+}: {
+  params: Promise<{ uniId: string }>;
+}) {
+  return (
+    <Suspense fallback={<UniversityDetailSkeleton />}>
+      <UniversityContent params={params} />
+    </Suspense>
   );
 }

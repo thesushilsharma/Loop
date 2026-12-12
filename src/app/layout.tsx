@@ -21,11 +21,7 @@ export const metadata: Metadata = {
   description: "Building Blocks for Students",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <AuthProvider>
       <html lang="en" suppressHydrationWarning>

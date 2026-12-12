@@ -1,16 +1,24 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { getSuggestionById } from "@/app/actions/suggestions";
 import { SuggestionDetail } from "@/components/suggestion-detail";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { SuggestionPost } from "@/lib/types/suggestions";
+
+function parsePostId(rawPostId: string): number | null {
+  const postId = Number.parseInt(rawPostId, 10);
+  return Number.isInteger(postId) && postId > 0 ? postId : null;
+}
 
 export async function generateMetadata({
   params,
 }: {
-  params: { postId: string };
+  params: Promise<{ postId: string }>;
 }): Promise<Metadata> {
-  const postId = parseInt(params.postId, 10);
-  if (Number.isNaN(postId)) return { title: "Suggestion Not Found | Loop" };
+  const { postId: rawPostId } = await params;
+  const postId = parsePostId(rawPostId);
+  if (!postId) return { title: "Suggestion Not Found | Loop" };
 
   const suggestion = await getSuggestionById(postId);
 
@@ -26,13 +34,14 @@ export async function generateMetadata({
   };
 }
 
-export default async function SuggestionPage({
+async function SuggestionContent({
   params,
 }: {
-  params: { postId: string };
+  params: Promise<{ postId: string }>;
 }) {
-  const postId = parseInt(params.postId, 10);
-  if (Number.isNaN(postId)) return notFound();
+  const { postId: rawPostId } = await params;
+  const postId = parsePostId(rawPostId);
+  if (!postId) return notFound();
 
   const suggestion = await getSuggestionById(postId);
   if (!suggestion) return notFound();
@@ -43,11 +52,30 @@ export default async function SuggestionPage({
   } as SuggestionPost;
 
   return (
+    <SuggestionDetail
+      postId={postId}
+      initialSuggestion={suggestionWithIsUpVote}
+    />
+  );
+}
+
+export default function SuggestionPage({
+  params,
+}: {
+  params: Promise<{ postId: string }>;
+}) {
+  return (
     <div className="container py-8">
-      <SuggestionDetail
-        postId={postId}
-        initialSuggestion={suggestionWithIsUpVote}
-      />
+      <Suspense
+        fallback={
+          <div className="space-y-4">
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        }
+      >
+        <SuggestionContent params={params} />
+      </Suspense>
     </div>
   );
 }
