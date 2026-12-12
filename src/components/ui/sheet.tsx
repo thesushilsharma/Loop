@@ -38,7 +38,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 }
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col gap-4 bg-background p-6 shadow-lg transition-[transform,opacity] duration-300 ease-in-out",
+  "fixed z-50 flex flex-col gap-4 overflow-y-auto overscroll-y-contain bg-background p-6 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-lg transition-[transform,opacity] duration-300 ease-in-out",
   {
     variants: {
       side: {

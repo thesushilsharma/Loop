@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <section className="flex min-h-screen items-center justify-center bg-background px-4 py-16">
+    <section className="flex min-h-dvh items-center justify-center bg-background px-4 py-16">
       <div className="mx-auto flex max-w-md flex-col items-center gap-4 text-center">
         <h1 className="text-7xl font-extrabold tracking-tight text-destructive lg:text-8xl">
           404

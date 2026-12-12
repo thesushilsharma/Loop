@@ -112,6 +112,7 @@ export function CommentsSection({ universityId }: { universityId: number }) {
             <input type="hidden" name="universityId" value={universityId} />
             <Input
               name="content"
+              enterKeyHint="send"
               placeholder="Share your thoughts..."
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}

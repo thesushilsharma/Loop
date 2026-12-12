@@ -91,6 +91,7 @@ export function SearchForm() {
                 id="query"
                 name="query"
                 type="search"
+                enterKeyHint="search"
                 placeholder="Search universities, cities, or countries..."
                 value={query || ""}
                 onChange={handleSearch}

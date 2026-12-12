@@ -46,7 +46,7 @@ const stats = [
 
 const Hero = () => {
   return (
-    <section className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-6xl flex-col items-center justify-center gap-16 px-4 py-16 sm:py-24">
+    <section className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-6xl flex-col items-center justify-center gap-16 px-4 py-16 sm:py-24">
       {/* Hero Content */}
       <div className="flex max-w-3xl flex-col items-center gap-6 text-center">
         <Badge variant="secondary">Student-Powered University Network</Badge>

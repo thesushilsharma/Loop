@@ -9,7 +9,7 @@ export async function Footer() {
 
   return (
     <footer className="border-t">
-      <div className="container mx-auto px-4 py-6 flex flex-col md:flex-row items-center justify-between">
+      <div className="container mx-auto flex flex-col items-center justify-between px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] md:flex-row">
         <p className="text-sm text-muted-foreground">
           © {currentYear} Loop. All rights reserved.
         </p>
