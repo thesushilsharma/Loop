@@ -1,19 +1,44 @@
+import { ArrowLeft, ExternalLink, Globe, MapPin } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StarRating } from "@/components/ui/star-rating";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Discussions } from "@/components/uni-discussions";
+import { UniReviews } from "@/components/uni-reviews";
 import { getUniversityById } from "@/drizzle/queries/uni";
 
 function UniversityDetailSkeleton() {
   return (
-    <div className="container mx-auto px-4 py-8 space-y-8">
-      <Skeleton className="h-10 w-64 mx-auto" />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Skeleton className="md:col-span-2 h-64 md:h-80 rounded-lg" />
-        <Skeleton className="h-40 rounded-lg" />
+    <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
+      <Skeleton className="h-9 w-36" />
+      <Skeleton className="h-10 w-72" />
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div className="flex flex-col gap-6 lg:col-span-2">
+          <Skeleton className="h-72 w-full rounded-xl" />
+          <Skeleton className="h-36 w-full rounded-xl" />
+        </div>
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-48 w-full rounded-xl" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
       </div>
-      <Skeleton className="h-48 w-full rounded-lg" />
     </div>
   );
 }
@@ -32,138 +57,188 @@ async function UniversityContent({
 
   if (!university) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-center text-foreground">
-          University not found
-        </h1>
+      <div className="mx-auto max-w-3xl px-4 py-12">
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>University not found</EmptyTitle>
+            <EmptyDescription>
+              The university you are looking for could not be found or may have
+              been removed.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button render={<Link href="/account/uni" />} nativeButton={false}>
+              <ArrowLeft data-icon="inline-start" />
+              Back to Universities
+            </Button>
+          </EmptyContent>
+        </Empty>
       </div>
     );
   }
 
+  const numericRating = Number(university.rating) || 0;
+
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Title */}
-      <h1 className="text-3xl md:text-4xl font-bold text-center mb-8 text-primary">
-        {university.title}
-      </h1>
+    <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
+      <div>
+        <Button
+          variant="ghost"
+          size="sm"
+          render={<Link href="/account/uni" />}
+          nativeButton={false}
+        >
+          <ArrowLeft data-icon="inline-start" />
+          All Universities
+        </Button>
+      </div>
+
+      {/* Title & Location */}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {university.country && (
+            <Badge variant="secondary">{university.country}</Badge>
+          )}
+          {university.region && (
+            <Badge variant="outline">{university.region}</Badge>
+          )}
+        </div>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+          {university.title}
+        </h1>
+      </div>
 
       {/* Grid Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Main Content */}
-        <div className="md:col-span-2 space-y-6">
-          {/* Image */}
+        <div className="flex flex-col gap-6 lg:col-span-2">
+          {/* Hero Image */}
           <div
-            className="relative w-full h-64 md:h-80 rounded-lg overflow-hidden shadow-md bg-cover bg-center"
-            style={{ backgroundImage: `url(${university.imageUrl})` }}
+            className="relative h-64 w-full overflow-hidden rounded-xl border bg-muted bg-cover bg-center shadow-xs md:h-80"
+            style={
+              university.imageUrl
+                ? { backgroundImage: `url(${university.imageUrl})` }
+                : undefined
+            }
           >
-            {/* Other content inside the div */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
           </div>
-          {/* Optional: Add an overlay for better text readability */}
-          <div className="absolute inset-0 bg-black/20"></div>
+
+          {/* Overview Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>About {university.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-6">
+              <p className="leading-relaxed text-muted-foreground">
+                {university.description}
+              </p>
+
+              {/* External Links */}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                {university.websiteLink && (
+                  <Button
+                    render={
+                      <a
+                        href={university.websiteLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Globe data-icon="inline-start" />
+                        Visit Website
+                        <ExternalLink data-icon="inline-end" />
+                      </a>
+                    }
+                    nativeButton={false}
+                    className="w-full sm:w-auto"
+                  />
+                )}
+                {university.linkedinLink && (
+                  <Button
+                    variant="outline"
+                    render={
+                      <a
+                        href={university.linkedinLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        LinkedIn
+                        <ExternalLink data-icon="inline-end" />
+                      </a>
+                    }
+                    nativeButton={false}
+                    className="w-full sm:w-auto"
+                  />
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Description */}
-        <p className="text-foreground leading-relaxed text-base md:text-lg">
-          {university.description}
-        </p>
+        {/* Sidebar */}
+        <div className="flex flex-col gap-6">
+          {/* Quick Info */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Quick Info</CardTitle>
+              <CardDescription>Campus overview and rating</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {university.address && (
+                <div className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <span>{university.address}</span>
+                </div>
+              )}
 
-        {/* Buttons */}
-        <div className="flex flex-col sm:flex-row gap-4">
-          <Button asChild className="w-full sm:w-auto">
-            <a
-              href={university.websiteLink}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Visit Website
-            </a>
-          </Button>
-          {university.linkedinLink && (
-            <Button asChild variant="outline" className="w-full sm:w-auto">
-              <a
-                href={university.linkedinLink}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                LinkedIn
-              </a>
-            </Button>
+              <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-3">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Average Rating
+                  </span>
+                  <StarRating rating={numericRating} />
+                </div>
+                <Badge variant="secondary" className="text-sm font-semibold">
+                  {numericRating.toFixed(1)} / 5
+                </Badge>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Map */}
+          {university.maps && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Campus Location</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="relative h-64 w-full overflow-hidden rounded-lg border">
+                  <iframe
+                    src={university.maps}
+                    title={`${university.title} Location`}
+                    aria-label="University Location Map"
+                    className="absolute inset-0 size-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
+              </CardContent>
+            </Card>
           )}
         </div>
       </div>
 
-      {/* Sidebar */}
-      <div className="space-y-6">
-        {/* Quick Info */}
-        <div className="bg-background p-6 rounded-lg shadow-md">
-          <h2 className="text-xl font-semibold mb-4 text-primary">
-            Quick Info
-          </h2>
-          <ul className="space-y-2 text-foreground">
-            <li>
-              <strong>Location:</strong> {university.address}
-            </li>
-            <li>
-              <strong>Rating:</strong> {university.rating}/5
-            </li>
-          </ul>
-          <div className="flex items-center gap-4 mt-4">
-            <StarRating
-              rating={Number(university.rating)}
-              className="text-primary"
-            />
-            {/* <span className="text-foreground">
-                        {reviews?.length || 0} reviews
-                    </span> */}
-          </div>
-        </div>
-
-        {/* Map */}
-        {university.maps && (
-          <div className="bg-background p-6 rounded-lg shadow-md">
-            <h2 className="text-xl font-semibold mb-4 text-primary">Map</h2>
-            <div className="relative w-full h-64 overflow-hidden rounded-lg">
-              <iframe
-                src={university.maps}
-                title="University Location"
-                aria-label="University Location Map"
-                className="absolute inset-0 w-full h-full border-none rounded-lg"
-                style={{ filter: "grayscale(50%)" }}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              ></iframe>
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* Tabs */}
       <Tabs defaultValue="reviews" className="w-full">
-        <TabsList className="grid grid-cols-2 w-full sm:w-[400px] bg-muted">
-          <TabsTrigger
-            value="reviews"
-            className="data-[state=active]:bg-primary data-[state=active]:text-white"
-          >
-            Reviews
-          </TabsTrigger>
-          <TabsTrigger
-            value="discussions"
-            className="data-[state=active]:bg-primary data-[state=active]:text-white"
-          >
-            Discussions
-          </TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 sm:w-96">
+          <TabsTrigger value="reviews">Reviews</TabsTrigger>
+          <TabsTrigger value="discussions">Discussions</TabsTrigger>
         </TabsList>
-        <TabsContent value="reviews">
-          <div className="p-6 bg-background rounded-lg shadow-md mt-4">
-            <p className="text-foreground">Reviews will be displayed here</p>
-          </div>
+        <TabsContent value="reviews" className="mt-4">
+          <UniReviews universityId={String(university.universityId)} />
         </TabsContent>
-        <TabsContent value="discussions">
-          <div className="p-6 bg-background rounded-lg shadow-md mt-4">
-            <p className="text-foreground">
-              Discussions will be displayed here
-            </p>
-          </div>
+        <TabsContent value="discussions" className="mt-4">
+          <Discussions universityId={String(university.universityId)} />
         </TabsContent>
       </Tabs>
     </div>

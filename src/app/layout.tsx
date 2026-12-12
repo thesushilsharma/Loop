@@ -33,13 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <main>{children}</main>
             </NuqsAdapter>
           </QueryProvider>
-          <Toaster
-            toastOptions={{
-              style: {
-                background: "black",
-              },
-            }}
-          />
+          <Toaster />
         </body>
       </html>
     </AuthProvider>

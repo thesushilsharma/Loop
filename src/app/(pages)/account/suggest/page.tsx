@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import { SuggestionForm } from "@/components/suggestion-form";
 import { SuggestionList } from "@/components/suggestion-list";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Suggestions | Loop",
@@ -9,35 +16,39 @@ export const metadata: Metadata = {
 
 export default function SuggestionsPage() {
   return (
-    <div className="container py-8 space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Suggestions</h1>
+    <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-bold tracking-tight">Suggestions</h1>
         <p className="text-muted-foreground">
           Share your ideas and vote on suggestions from the community.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
         <div className="md:col-span-2">
           <SuggestionList />
         </div>
 
-        <div className="space-y-6">
-          <div className="bg-muted p-6 rounded-lg">
-            <h2 className="text-xl font-semibold mb-4">Submit a Suggestion</h2>
-            <SuggestionForm universityId={1} />
-          </div>
+        <div className="flex flex-col gap-6">
+          <SuggestionForm universityId={1} />
 
-          <div className="bg-muted p-6 rounded-lg">
-            <h2 className="text-xl font-semibold mb-4">Guidelines</h2>
-            <ul className="space-y-2 text-sm">
-              <li>• Be specific and clear about your suggestion</li>
-              <li>• Check if a similar suggestion already exists</li>
-              <li>• Be respectful and constructive</li>
-              <li>• Upvote suggestions you support</li>
-              <li>• Provide feedback on existing suggestions</li>
-            </ul>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Guidelines</CardTitle>
+              <CardDescription>
+                Help keep community suggestions actionable and respectful.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="flex flex-col gap-2 text-sm text-muted-foreground">
+                <li>• Be specific and clear about your suggestion</li>
+                <li>• Check if a similar suggestion already exists</li>
+                <li>• Be respectful and constructive</li>
+                <li>• Upvote suggestions you support</li>
+                <li>• Provide feedback on existing suggestions</li>
+              </ul>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

@@ -6,114 +6,130 @@ import {
   Star,
 } from "lucide-react";
 import Link from "next/link";
+import type * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+type ButtonVariant = React.ComponentProps<typeof Button>["variant"];
+
+const quickActions: Array<{
+  icon: React.ReactNode;
+  text: string;
+  href: string;
+  variant: ButtonVariant;
+}> = [
+  {
+    icon: <Search data-icon="inline-start" />,
+    text: "Browse Universities",
+    href: "/account/uni",
+    variant: "default",
+  },
+  {
+    icon: <Pencil data-icon="inline-start" />,
+    text: "Write a Review",
+    href: "/account/uni",
+    variant: "outline",
+  },
+  {
+    icon: <MessageSquare data-icon="inline-start" />,
+    text: "Community Suggestions",
+    href: "/account/suggest",
+    variant: "outline",
+  },
+];
+
+const recentActivity = [
+  {
+    text: "Your review of MIT was upvoted 12 times",
+    time: "2h ago",
+    type: "upvote",
+  },
+  {
+    text: "John reviewed Stanford University",
+    time: "2h ago",
+    type: "review",
+  },
+  {
+    text: "New discussion: 'Best CS programs in the US'",
+    time: "2h ago",
+    type: "discussion",
+  },
+  {
+    text: "Sarah commented on your review",
+    time: "2h ago",
+    type: "comment",
+  },
+  {
+    text: "New reply to your Stanford discussion thread",
+    time: "5h ago",
+    type: "reply",
+  },
+  {
+    text: "Your question about Harvard received 3 answers",
+    time: "1d ago",
+    type: "answer",
+  },
+];
+
+const universities = [
+  { name: "Harvard", rating: 4.8, reviews: 1250 },
+  { name: "MIT", rating: 4.9, reviews: 980 },
+  { name: "Stanford", rating: 4.7, reviews: 890 },
+  { name: "Oxford", rating: 4.6, reviews: 760 },
+  { name: "Cambridge", rating: 4.7, reviews: 850 },
+  { name: "Yale", rating: 4.5, reviews: 720 },
+];
 
 export default function Dashboard() {
-  const quickActions = [
-    {
-      icon: <Pencil className="w-4 h-4" />,
-      text: "Write a Review",
-      href: "/universities/review",
-      variant: "default" as ButtonVariant,
-    },
-    {
-      icon: <MessageSquare className="w-4 h-4" />,
-      text: "Start a Discussion",
-      href: "/discussions/new",
-      variant: "outline" as ButtonVariant,
-    },
-    {
-      icon: <Search className="w-4 h-4" />,
-      text: "Browse Universities",
-      href: "/account/uni",
-      variant: "outline" as ButtonVariant,
-    },
-  ];
-
-  const recentActivity = [
-    {
-      text: "Your review of MIT was upvoted 12 times",
-      time: "2h ago",
-      type: "upvote",
-    },
-    {
-      text: "John reviewed Stanford University",
-      time: "2h ago",
-      type: "review",
-    },
-    {
-      text: "New discussion: 'Best CS programs in the US'",
-      time: "2h ago",
-      type: "discussion",
-    },
-    {
-      text: "Sarah commented on your review",
-      time: "2h ago",
-      type: "comment",
-    },
-    {
-      text: "New reply to your Stanford discussion thread",
-      time: "5h ago",
-      type: "reply",
-    },
-    {
-      text: "Your question about Harvard received 3 answers",
-      time: "1d ago",
-      type: "answer",
-    },
-  ];
-
-  const universities = [
-    { name: "Harvard", rating: 4.8, reviews: 1250 },
-    { name: "MIT", rating: 4.9, reviews: 980 },
-    { name: "Stanford", rating: 4.7, reviews: 890 },
-    { name: "Oxford", rating: 4.6, reviews: 760 },
-    { name: "Cambridge", rating: 4.7, reviews: 850 },
-    { name: "Yale", rating: 4.5, reviews: 720 },
-  ];
-
   return (
-    <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
       {/* Welcome Card */}
-      <Card className="bg-gradient-to-r from-card to-background">
-        <CardContent className="pt-6">
-          <Badge className="mb-3">Welcome Back</Badge>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-4">
+      <Card>
+        <CardHeader>
+          <Badge variant="secondary" className="mb-1">
+            Welcome Back
+          </Badge>
+          <CardTitle className="text-2xl sm:text-3xl">
             Real Insights, Right Choice:{" "}
             <span className="text-primary">
               Your Guide to the Perfect University Experience
             </span>
-          </h1>
-          <p className="text-muted-foreground max-w-3xl">
+          </CardTitle>
+          <CardDescription className="max-w-3xl text-base">
             Join thousands of students sharing authentic experiences and making
             informed decisions about their academic journey.
-          </p>
-        </CardContent>
+          </CardDescription>
+        </CardHeader>
       </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {/* Quick Actions */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold text-primary">
-              Quick Actions
-            </CardTitle>
+            <CardTitle className="text-lg">Quick Actions</CardTitle>
+            <CardDescription>
+              Jump directly to university discovery or community feedback.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="flex flex-col gap-3">
             {quickActions.map((action) => (
               <Button
-                key={action.href}
+                key={action.text}
                 variant={action.variant}
-                className="w-full justify-start gap-2 text-left"
-                asChild
+                render={<Link href={action.href} />}
+                nativeButton={false}
+                className="w-full justify-start"
               >
-                <Link href={action.href}>
-                  {action.icon}
-                  {action.text}
-                  <ArrowUpRight className="w-4 h-4 ml-auto" />
-                </Link>
+                {action.icon}
+                {action.text}
+                <ArrowUpRight data-icon="inline-end" className="ml-auto" />
               </Button>
             ))}
           </CardContent>
@@ -122,22 +138,21 @@ export default function Dashboard() {
         {/* Recent Activity */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold text-primary">
-              Recent Activity
-            </CardTitle>
+            <CardTitle className="text-lg">Recent Activity</CardTitle>
+            <CardDescription>
+              Highlights across reviews and discussions.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-1">
             {recentActivity.map((activity) => (
               <div
                 key={`${activity.type}-${activity.time}-${activity.text}`}
-                className="flex items-center justify-between py-2 border-b border-border last:border-0 group hover:bg-muted/50 rounded-lg transition-colors duration-200 p-2"
+                className="group flex items-center justify-between gap-3 rounded-lg border-b border-border/60 p-2.5 transition-colors last:border-b-0 hover:bg-muted/60"
               >
-                <span className="text-foreground group-hover:text-primary transition-colors">
+                <span className="text-sm text-foreground transition-colors group-hover:text-primary">
                   {activity.text}
                 </span>
-                <Badge variant="secondary" className="text-xs">
-                  {activity.time}
-                </Badge>
+                <Badge variant="secondary">{activity.time}</Badge>
               </div>
             ))}
           </CardContent>
@@ -147,24 +162,27 @@ export default function Dashboard() {
       {/* Trending Universities */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg font-semibold text-primary">
-            Trending Universities
-          </CardTitle>
+          <CardTitle className="text-lg">Trending Universities</CardTitle>
+          <CardDescription>
+            Most-reviewed institutions across the student community.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
             {universities.map((uni) => (
               <div
                 key={uni.name}
-                className="p-4 rounded-lg border border-border hover:border-primary/50 transition-all duration-200 hover:shadow-sm group"
+                className="group flex flex-col gap-1.5 rounded-lg border border-border p-4 transition-all duration-200 hover:border-primary/40 hover:shadow-xs"
               >
-                <div className="flex items-start justify-between mb-2">
-                  <h3 className="font-medium group-hover:text-primary transition-colors">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-medium transition-colors group-hover:text-primary">
                     {uni.name}
                   </h3>
-                  <div className="flex items-center gap-1 text-yellow-500">
-                    <Star className="w-4 h-4 fill-current" />
-                    <span className="text-sm font-medium">{uni.rating}</span>
+                  <div className="flex items-center gap-1 text-warning">
+                    <Star className="size-4 fill-current" />
+                    <span className="text-sm font-medium text-foreground">
+                      {uni.rating}
+                    </span>
                   </div>
                 </div>
                 <p className="text-sm text-muted-foreground">

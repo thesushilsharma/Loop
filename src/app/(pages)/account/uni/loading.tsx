@@ -2,37 +2,34 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SearchFormSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="flex w-full flex-col gap-8">
       {/* Search Form Skeleton */}
-      <div className="bg-background border rounded-lg p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row gap-4 items-end">
-          {/* Search Input Skeleton */}
-          <div className="flex-1 w-full sm:w-auto">
-            <Skeleton className="h-4 w-24 mb-2" /> {/* Label */}
-            <Skeleton className="h-10 w-full" /> {/* Input */}
+      <div className="rounded-xl border bg-card p-5 shadow-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-9 w-full" />
           </div>
-
-          {/* Sort Dropdown Skeleton */}
-          <div className="w-full sm:w-[180px]">
-            <Skeleton className="h-4 w-24 mb-2" /> {/* Label */}
-            <Skeleton className="h-10 w-full" /> {/* Dropdown */}
+          <div className="flex w-full flex-col gap-2 sm:w-52">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-9 w-full" />
           </div>
-
-          {/* Search Button Skeleton */}
-          <div className="w-full sm:w-auto">
-            <Skeleton className="h-10 w-24" /> {/* Button */}
-          </div>
+          <Skeleton className="h-9 w-full sm:w-24" />
         </div>
       </div>
 
       {/* Uni Cards Skeleton */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {["a", "b", "c", "d", "e", "f"].map((key) => (
-          <div key={`skeleton-${key}`} className="space-y-4">
-            <Skeleton className="h-[200px] w-full rounded-lg" /> {/* Image */}
-            <Skeleton className="h-4 w-3/4" /> {/* Title */}
-            <Skeleton className="h-4 w-1/2" /> {/* Address */}
-            <Skeleton className="h-4 w-1/4" /> {/* Rating */}
+          <div
+            key={`skeleton-${key}`}
+            className="flex flex-col gap-4 rounded-xl border bg-card p-6"
+          >
+            <Skeleton className="h-44 w-full rounded-lg" />
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-9 w-full" />
           </div>
         ))}
       </div>

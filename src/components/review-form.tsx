@@ -2,19 +2,52 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
-import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { LoginLink } from "@kinde-oss/kinde-auth-nextjs/components";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { useActionState, useEffect, useTransition } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { submitReview } from "@/app/actions/reviews";
-import { Button } from "./ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 
-// Define a schema for review validation
 const reviewSchema = z.object({
-  rating: z.number().min(1, "Please select a rating"),
-  content: z.string().min(1, "Review content cannot be empty"),
+  rating: z.number().min(1, "Please select a rating").max(5),
+  content: z.string().trim().min(1, "Review content cannot be empty"),
 });
+
+type ReviewFormValues = z.infer<typeof reviewSchema>;
 
 type ReviewFormResult = {
   success: boolean;
@@ -22,39 +55,52 @@ type ReviewFormResult = {
   error?: string;
 };
 
+const ratingOptions = [
+  { label: "Select a rating", value: null },
+  { label: "5 stars — Excellent", value: "5" },
+  { label: "4 stars — Very Good", value: "4" },
+  { label: "3 stars — Average", value: "3" },
+  { label: "2 stars — Below Average", value: "2" },
+  { label: "1 star — Poor", value: "1" },
+];
+
 export function ReviewForm({ universityId }: { universityId: string }) {
   const { user } = useKindeBrowserClient();
-  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [isTransitionPending, startTransition] = useTransition();
 
   const initialState: ReviewFormResult = { success: false, message: "" };
 
-  const [formState, formAction, isPending] = useActionState<
+  const [formState, formAction, isActionPending] = useActionState<
     ReviewFormResult,
     FormData
   >(submitReview, initialState);
 
+  const isPending = isActionPending || isTransitionPending;
+
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<z.infer<typeof reviewSchema>>({
+  } = useForm<ReviewFormValues>({
     resolver: zodResolver(reviewSchema),
+    defaultValues: {
+      rating: 0,
+      content: "",
+    },
   });
 
-  // Reset form when submission is successful
   useEffect(() => {
     if (formState?.success) {
-      reset();
+      reset({ rating: 0, content: "" });
+      queryClient.invalidateQueries({ queryKey: ["reviews", universityId] });
     }
-  }, [formState, reset]);
+  }, [formState, reset, queryClient, universityId]);
 
-  // Wrapper function to handle form submission
-  const onSubmit = (data: z.infer<typeof reviewSchema>) => {
-    if (!user) {
-      router.push("/auth/sign-in");
-      return;
-    }
+  const onSubmit = (data: ReviewFormValues) => {
+    if (!user) return;
 
     const formData = new FormData();
     formData.append("universityId", universityId);
@@ -62,88 +108,129 @@ export function ReviewForm({ universityId }: { universityId: string }) {
     formData.append("rating", data.rating.toString());
     formData.append("content", data.content);
 
-    formAction(formData);
+    startTransition(() => {
+      formAction(formData);
+    });
   };
 
   if (!user) {
     return (
-      <div className="bg-gray-50 rounded-lg p-6 text-center">
-        <p className="text-gray-600 mb-4">Please sign in to leave a review</p>
-        <Button onClick={() => router.push("/auth/sign-in")}>Sign In</Button>
-      </div>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>Sign in to leave a review</EmptyTitle>
+          <EmptyDescription>
+            Share your authentic student experience to help others decide.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button
+            render={(props) => <LoginLink {...props}>Sign In</LoginLink>}
+            nativeButton={false}
+          />
+        </EmptyContent>
+      </Empty>
     );
   }
 
   return (
-    <section>
-      <h2 className="text-2xl font-bold mb-6">Review Form</h2>
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="bg-white rounded-lg shadow-sm p-6"
-      >
-        <div className="mb-4">
-          <label
-            htmlFor="review-rating"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Rating
-          </label>
-          <select
-            id="review-rating"
-            {...register("rating", { valueAsNumber: true })}
-            className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-          >
-            <option value="">Select a rating</option>
-            {[1, 2, 3, 4, 5].map((rating) => (
-              <option key={rating} value={rating}>
-                {rating} {rating === 1 ? "star" : "stars"}
-              </option>
-            ))}
-          </select>
-          {errors.rating && (
-            <p className="mt-1 text-sm text-red-600">{errors.rating.message}</p>
-          )}
-        </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>Write a Review</CardTitle>
+        <CardDescription>
+          Rate this university and share what stood out about your experience.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <FieldGroup>
+            <Field data-invalid={!!errors.rating || undefined}>
+              <FieldLabel htmlFor="review-rating">Rating</FieldLabel>
+              <Controller
+                name="rating"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    items={ratingOptions}
+                    value={field.value ? String(field.value) : null}
+                    onValueChange={(value) =>
+                      field.onChange(value ? Number(value) : 0)
+                    }
+                    disabled={isPending}
+                  >
+                    <SelectTrigger
+                      id="review-rating"
+                      aria-invalid={!!errors.rating}
+                    >
+                      <SelectValue placeholder="Select a rating" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {ratingOptions
+                          .filter(
+                            (
+                              option,
+                            ): option is { label: string; value: string } =>
+                              option.value !== null,
+                          )
+                          .map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <FieldError
+                errors={errors.rating ? [errors.rating] : undefined}
+              />
+            </Field>
 
-        <div className="mb-4">
-          <label
-            htmlFor="review-content"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Review
-          </label>
-          <textarea
-            id="review-content"
-            {...register("content")}
-            rows={4}
-            className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-            placeholder="Share your experience..."
-          />
-          {errors.content && (
-            <p className="mt-1 text-sm text-red-600">
-              {errors.content.message}
-            </p>
-          )}
-        </div>
+            <Field data-invalid={!!errors.content || undefined}>
+              <FieldLabel htmlFor="review-content">Review</FieldLabel>
+              <Textarea
+                id="review-content"
+                {...register("content")}
+                rows={4}
+                placeholder="Share your experience..."
+                disabled={isPending}
+                aria-invalid={!!errors.content}
+              />
+              <FieldError
+                errors={errors.content ? [errors.content] : undefined}
+              />
+            </Field>
 
-        <Button type="submit" disabled={isPending}>
-          {isPending ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting...
-            </>
-          ) : (
-            "Submit Review"
-          )}
-        </Button>
+            {formState?.error && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{formState.error}</AlertDescription>
+              </Alert>
+            )}
 
-        {formState?.error && (
-          <p className="mt-4 text-sm text-red-600">{formState.error}</p>
-        )}
+            {formState?.success && formState.message && (
+              <Alert>
+                <CheckCircle2 className="text-success" />
+                <AlertDescription>{formState.message}</AlertDescription>
+              </Alert>
+            )}
 
-        {formState?.success && formState.message && (
-          <p className="mt-4 text-sm text-green-600">{formState.message}</p>
-        )}
-      </form>
-    </section>
+            <div>
+              <Button type="submit" disabled={isPending}>
+                {isPending ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Submitting...
+                  </>
+                ) : (
+                  "Submit Review"
+                )}
+              </Button>
+            </div>
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

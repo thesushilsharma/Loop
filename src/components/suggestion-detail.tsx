@@ -2,23 +2,40 @@
 
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowLeft, ChevronDown, ChevronUp, Edit, Trash } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Edit,
+  Trash,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SuggestionComments } from "@/components/suggestion-comments";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuggestion } from "@/hooks/useSuggestions";
 import type { SuggestionPost } from "@/lib/types/suggestions";
+import { cn } from "@/lib/utils";
 
 interface SuggestionDetailProps {
   postId: number;
@@ -72,144 +89,170 @@ export function SuggestionDetail({
 
   if (loading && !initialSuggestion) {
     return (
-      <div className="space-y-4">
-        <Card className="w-full">
-          <CardHeader>
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-4 w-1/2 mt-2" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-32 w-full" />
-          </CardContent>
-          <CardFooter>
-            <Skeleton className="h-8 w-full" />
-          </CardFooter>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-32 w-full" />
+        </CardContent>
+        <CardFooter>
+          <Skeleton className="h-8 w-full" />
+        </CardFooter>
+      </Card>
     );
   }
 
   if (error) {
     return (
-      <div className="p-4 bg-red-50 text-red-500 rounded-md">
-        Error loading suggestion: {error}
-      </div>
+      <Alert variant="destructive">
+        <AlertCircle />
+        <AlertTitle>Error loading suggestion</AlertTitle>
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
     );
   }
 
   if (!displaySuggestion) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-gray-500 mb-4">Suggestion not found</p>
-        <Button asChild>
-          <Link href="/account/suggest">Back to Suggestions</Link>
-        </Button>
-      </div>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>Suggestion not found</EmptyTitle>
+          <EmptyDescription>
+            This suggestion may have been removed.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button
+            render={<Link href="/account/suggest" />}
+            nativeButton={false}
+          >
+            <ArrowLeft data-icon="inline-start" />
+            Back to Suggestions
+          </Button>
+        </EmptyContent>
+      </Empty>
     );
   }
 
+  const votes = displaySuggestion.totalVotes || 0;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center">
-        <Button variant="ghost" asChild className="mr-2">
-          <Link href="/account/suggest">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
-          </Link>
+    <div className="mx-auto flex max-w-4xl flex-col gap-8">
+      <div>
+        <Button
+          variant="ghost"
+          size="sm"
+          render={<Link href="/account/suggest" />}
+          nativeButton={false}
+        >
+          <ArrowLeft data-icon="inline-start" />
+          Back to Suggestions
         </Button>
       </div>
 
-      <Card className="w-full">
+      <Card>
         <CardHeader>
-          <div className="flex justify-between items-start">
+          <div className="flex items-start justify-between gap-2">
             <CardTitle className="text-2xl">
               {displaySuggestion.title}
             </CardTitle>
-            <div className="flex items-center space-x-2">
-              {isAuthor && (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() =>
-                      router.push(
-                        `/account/suggest/${displaySuggestion.postId}/edit`,
-                      )
-                    }
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleDelete}
-                    disabled={isDeleting}
-                  >
-                    <Trash className="h-4 w-4 text-red-500" />
-                  </Button>
-                </>
-              )}
-            </div>
+            {isAuthor && (
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Edit suggestion"
+                  onClick={() =>
+                    router.push(
+                      `/account/suggest/${displaySuggestion.postId}/edit`,
+                    )
+                  }
+                >
+                  <Edit />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Delete suggestion"
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  className="text-destructive hover:text-destructive"
+                >
+                  <Trash />
+                </Button>
+              </div>
+            )}
           </div>
-          <div className="text-sm text-gray-500">
+          <CardDescription>
             Posted by{" "}
             {displaySuggestion.user?.name ||
               displaySuggestion.user?.emailId ||
               "Anonymous"}{" "}
-            •
+            •{" "}
             {formatDistanceToNow(new Date(displaySuggestion.createdAt), {
               addSuffix: true,
             })}
-          </div>
+          </CardDescription>
         </CardHeader>
 
         <CardContent>
-          <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
             {displaySuggestion.content}
           </p>
         </CardContent>
 
-        <CardFooter className="flex justify-between items-center">
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-1">
+        <CardFooter className="justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-1">
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
+                aria-label="Upvote suggestion"
                 onClick={() => handleVote(true)}
                 disabled={isVoting}
-                className="text-gray-500 hover:text-green-500"
+                className="text-muted-foreground hover:text-success"
               >
-                <ChevronUp className="h-5 w-5" />
+                <ChevronUp />
               </Button>
               <span
-                className={`font-medium ${displaySuggestion.totalVotes && displaySuggestion.totalVotes > 0 ? "text-green-500" : displaySuggestion.totalVotes && displaySuggestion.totalVotes < 0 ? "text-red-500" : ""}`}
+                className={cn(
+                  "min-w-6 text-center text-sm font-medium",
+                  votes > 0
+                    ? "text-success"
+                    : votes < 0
+                      ? "text-destructive"
+                      : "text-foreground",
+                )}
               >
-                {displaySuggestion.totalVotes || 0}
+                {votes}
               </span>
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
+                aria-label="Downvote suggestion"
                 onClick={() => handleVote(false)}
                 disabled={isVoting}
-                className="text-gray-500 hover:text-red-500"
+                className="text-muted-foreground hover:text-destructive"
               >
-                <ChevronDown className="h-5 w-5" />
+                <ChevronDown />
               </Button>
             </div>
 
-            <div className="text-gray-500">
-              <span className="font-medium">
+            <div className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">
                 {displaySuggestion.upvotes || 0}
               </span>{" "}
-              upvotes •
-              <span className="font-medium">
+              upvotes •{" "}
+              <span className="font-medium text-foreground">
                 {displaySuggestion.downvotes || 0}
               </span>{" "}
               downvotes
             </div>
           </div>
 
-          <Badge variant="outline" className="text-xs">
+          <Badge variant="outline">
             {displaySuggestion.universityId ? "University" : "General"}
           </Badge>
         </CardFooter>

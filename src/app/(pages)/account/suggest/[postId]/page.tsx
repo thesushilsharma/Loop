@@ -68,7 +68,7 @@ export default function SuggestionPage({
     <div className="container py-8">
       <Suspense
         fallback={
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Skeleton className="h-8 w-3/4" />
             <Skeleton className="h-32 w-full" />
           </div>

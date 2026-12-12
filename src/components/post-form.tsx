@@ -1,9 +1,22 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { postDiscussion } from "@/app/actions/postDiscussion";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 
 type PostFormResult = {
   success: boolean;
@@ -11,6 +24,7 @@ type PostFormResult = {
 };
 
 export function PostForm({ universityId }: { universityId: string }) {
+  const queryClient = useQueryClient();
   const initialState: PostFormResult = { success: false, message: "" };
 
   const [formState, formAction, isPending] = useActionState<
@@ -24,55 +38,77 @@ export function PostForm({ universityId }: { universityId: string }) {
     if (formState?.success) {
       setTitle("");
       setContent("");
+      queryClient.invalidateQueries({
+        queryKey: ["discussions", universityId],
+      });
     }
-  }, [formState]);
+  }, [formState, queryClient, universityId]);
 
   return (
-    <section>
-      <h2 className="text-2xl font-bold mb-6">Post Form</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>Start a Discussion</CardTitle>
+        <CardDescription>
+          Ask a question or kick off a thread with other students.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form action={formAction}>
+          <input type="hidden" name="universityId" value={universityId} />
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="discussion-title">Title</FieldLabel>
+              <Input
+                id="discussion-title"
+                name="title"
+                placeholder="Discussion title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                disabled={isPending}
+                required
+              />
+            </Field>
 
-      <form
-        action={formAction}
-        className="bg-white rounded-lg shadow-sm p-4 space-y-4"
-      >
-        <input type="hidden" name="universityId" value={universityId} />
+            <Field>
+              <FieldLabel htmlFor="discussion-content">Details</FieldLabel>
+              <Textarea
+                id="discussion-content"
+                name="content"
+                rows={3}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="What's on your mind?"
+                disabled={isPending}
+                required
+              />
+            </Field>
 
-        <div>
-          <Input
-            name="title"
-            placeholder="Discussion title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            disabled={isPending}
-          />
-        </div>
+            {formState?.message && (
+              <Alert variant={formState.success ? "default" : "destructive"}>
+                {formState.success ? (
+                  <CheckCircle2 className="text-success" />
+                ) : (
+                  <AlertCircle />
+                )}
+                <AlertDescription>{formState.message}</AlertDescription>
+              </Alert>
+            )}
 
-        <div>
-          <textarea
-            name="content"
-            rows={3}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="What's on your mind?"
-            className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-            disabled={isPending}
-          />
-        </div>
-
-        <Button type="submit" disabled={isPending}>
-          {isPending ? "Posting..." : "Post Discussion"}
-        </Button>
-
-        {formState?.message && (
-          <p
-            className={`text-sm ${
-              formState.success ? "text-green-600" : "text-red-600"
-            }`}
-          >
-            {formState.message}
-          </p>
-        )}
-      </form>
-    </section>
+            <div>
+              <Button type="submit" disabled={isPending}>
+                {isPending ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Posting...
+                  </>
+                ) : (
+                  "Post Discussion"
+                )}
+              </Button>
+            </div>
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

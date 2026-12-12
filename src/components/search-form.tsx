@@ -1,28 +1,47 @@
 "use client";
 
-import { AlertCircle, Loader2, Search } from "lucide-react";
+import { AlertCircle, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useState } from "react";
 import SearchFormSkeleton from "@/app/(pages)/account/uni/loading";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useUniSearchFilterQuery } from "@/hooks/useUniSearch";
-import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
-import { Label } from "./ui/label";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "./ui/select";
-import { UniCard } from "./uni-card";
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { UniCard } from "@/components/uni-card";
+import { useUniSearchFilterQuery } from "@/hooks/useUniSearch";
+
+const sortOptions = [
+  { label: "Sort by...", value: null },
+  { label: "Name (A–Z)", value: "name" },
+  { label: "Highest Rating", value: "rating" },
+];
 
 export function SearchForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [query, setQuery] = useQueryState("query");
-  const [sortBy, setSort] = useQueryState("sortBy");
+  const [sortBy, setSortBy] = useQueryState("sortBy");
   const {
     data: universities,
     isLoading,
@@ -31,11 +50,11 @@ export function SearchForm() {
   } = useUniSearchFilterQuery();
 
   const handleSubmit = async (formData: FormData) => {
-    const queryValue = formData.get("query") as string;
-    const sortByValue = formData.get("sortBy") as string;
+    const queryValue = (formData.get("query") as string) || "";
+    const sortByValue = (formData.get("sortBy") as string) || "";
 
-    setQuery(queryValue || "");
-    setSort(sortByValue || null);
+    setQuery(queryValue || null);
+    setSortBy(sortByValue || null);
 
     setIsSubmitting(true);
     try {
@@ -46,73 +65,84 @@ export function SearchForm() {
   };
 
   const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setQuery(event.target.value);
+    setQuery(event.target.value || null);
   };
 
-  const handleSort = (value: string) => {
-    setSort(value);
+  const handleSort = (value: string | null) => {
+    setSortBy(value || null);
   };
 
   return (
-    <div className="space-y-8">
+    <div className="flex w-full flex-col gap-8">
       {/* Search Form */}
-      <form action={handleSubmit} className="space-y-6">
-        <div className="bg-background border rounded-lg p-6 shadow-sm">
-          <div className="flex flex-col sm:flex-row gap-4 items-end">
-            {/* Search Input */}
-            <div className="flex-1 w-full sm:w-auto">
-              <Label htmlFor="query" className="text-sm font-medium">
-                Search by Name or Address
-              </Label>
-              <div className="relative">
-                <Input
-                  id="query"
-                  name="query"
-                  type="text"
-                  placeholder="Search universities..."
-                  defaultValue={query || ""}
-                  onChange={handleSearch}
-                  className="w-full pl-10 pr-4 py-2"
-                />
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              </div>
-            </div>
+      <form
+        action={handleSubmit}
+        className="rounded-xl border bg-card p-5 shadow-xs"
+      >
+        <FieldGroup className="flex flex-col gap-4 sm:flex-row sm:items-end">
+          {/* Search Input */}
+          <Field className="flex-1">
+            <FieldLabel htmlFor="query">Search by Name or Address</FieldLabel>
+            <InputGroup>
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="query"
+                name="query"
+                type="search"
+                placeholder="Search universities, cities, or countries..."
+                value={query || ""}
+                onChange={handleSearch}
+              />
+            </InputGroup>
+          </Field>
 
-            {/* Sorting */}
-            <div className="w-full sm:w-[180px]">
-              <Label htmlFor="sortBy" className="text-sm font-medium">
-                Sort by
-              </Label>
-              <Select value={sortBy || ""} onValueChange={handleSort}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select sort option" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="name">Name</SelectItem>
-                  <SelectItem value="rating">Rating</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          {/* Sorting */}
+          <Field className="w-full sm:w-52">
+            <FieldLabel htmlFor="sortBy">Sort by</FieldLabel>
+            <Select
+              name="sortBy"
+              items={sortOptions}
+              value={sortBy || null}
+              onValueChange={handleSort}
+            >
+              <SelectTrigger id="sortBy" className="w-full">
+                <SelectValue placeholder="Sort by..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {sortOptions
+                    .filter(
+                      (option): option is { label: string; value: string } =>
+                        option.value !== null,
+                    )
+                    .map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
 
-            {/* Search Button */}
-            <div className="w-full sm:w-auto">
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full sm:w-auto"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Searching...
-                  </>
-                ) : (
-                  "Search"
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
+          {/* Search Button */}
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full sm:w-auto"
+          >
+            {isSubmitting ? (
+              <>
+                <Spinner data-icon="inline-start" />
+                Searching...
+              </>
+            ) : (
+              "Search"
+            )}
+          </Button>
+        </FieldGroup>
       </form>
 
       {/* Loading State */}
@@ -121,7 +151,7 @@ export function SearchForm() {
       {/* Error State */}
       {isError && (
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <AlertCircle />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>
             An error occurred while fetching results. Please try again.
@@ -133,19 +163,23 @@ export function SearchForm() {
       {universities !== undefined &&
         universities.length === 0 &&
         !isLoading && (
-          <Alert variant="default">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>No Results Found</AlertTitle>
-            <AlertDescription>
-              No universities match your search criteria. Try adjusting your
-              filters.
-            </AlertDescription>
-          </Alert>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Search />
+              </EmptyMedia>
+              <EmptyTitle>No universities found</EmptyTitle>
+              <EmptyDescription>
+                No universities match your current search criteria. Try clearing
+                your search or adjusting your filters.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         )}
 
       {/* Uni Cards */}
-      {universities && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {universities && universities.length > 0 && (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {universities.map((uni) => (
             <UniCard key={uni.universityId} uni={uni} />
           ))}

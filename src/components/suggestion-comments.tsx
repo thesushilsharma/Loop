@@ -2,14 +2,37 @@
 
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { formatDistanceToNow } from "date-fns";
-import { ChevronDown, ChevronUp, Edit, Trash } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Edit,
+  MessageSquare,
+  Trash,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+} from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useSuggestionComments } from "@/hooks/useSuggestionComments";
+import { cn } from "@/lib/utils";
 
 interface SuggestionCommentsProps {
   postId: number;
@@ -117,109 +140,140 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold mb-4">Comments</h2>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        <h2 className="text-xl font-bold tracking-tight">Comments</h2>
 
-        <form onSubmit={handleSubmitComment} className="mb-6">
-          <Textarea
-            ref={commentInputRef}
-            value={newComment}
-            onChange={(e) => setNewComment(e.target.value)}
-            placeholder="Add a comment..."
-            rows={3}
-            disabled={submitting}
-            className="mb-2"
-          />
+        <form onSubmit={handleSubmitComment}>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="new-comment" className="sr-only">
+                Add a comment
+              </FieldLabel>
+              <Textarea
+                id="new-comment"
+                ref={commentInputRef}
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder="Add a comment..."
+                rows={3}
+                disabled={submitting}
+              />
+            </Field>
 
-          {actionError && (
-            <Alert variant="destructive" className="mb-2">
-              <AlertDescription>{actionError}</AlertDescription>
-            </Alert>
-          )}
+            {actionError && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{actionError}</AlertDescription>
+              </Alert>
+            )}
 
-          <Button type="submit" disabled={submitting || !newComment.trim()}>
-            {submitting ? "Posting..." : "Post Comment"}
-          </Button>
+            <div>
+              <Button type="submit" disabled={submitting || !newComment.trim()}>
+                {submitting ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Posting...
+                  </>
+                ) : (
+                  "Post Comment"
+                )}
+              </Button>
+            </div>
+          </FieldGroup>
         </form>
       </div>
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         {loading ? (
-          // Loading skeletons
           ["a", "b", "c"].map((key) => (
             <Card key={`s-comment-${key}`}>
-              <CardContent className="pt-4">
-                <div className="flex items-center space-x-2 mb-2">
+              <CardHeader>
+                <div className="flex items-center gap-2">
                   <Skeleton className="h-4 w-32" />
                   <Skeleton className="h-3 w-24" />
                 </div>
+              </CardHeader>
+              <CardContent>
                 <Skeleton className="h-16 w-full" />
               </CardContent>
             </Card>
           ))
         ) : error ? (
           <Alert variant="destructive">
+            <AlertCircle />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : comments.length === 0 ? (
-          <p className="text-center text-gray-500 py-4">
-            No comments yet. Be the first to comment!
-          </p>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <MessageSquare />
+              </EmptyMedia>
+              <EmptyTitle>No comments yet</EmptyTitle>
+              <EmptyDescription>
+                Be the first to share feedback on this suggestion.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
-          // Comment list
           comments.map((comment) => {
             const isAuthor = user?.id === comment.authId;
             const isEditing = editingId === comment.commentId;
 
             return (
               <Card key={comment.commentId}>
-                <CardContent className="pt-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="text-sm text-gray-500">
-                      <span className="font-medium text-gray-700 dark:text-gray-300">
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <CardDescription>
+                      <span className="font-medium text-foreground">
                         {comment.user?.name ||
                           comment.user?.emailId ||
                           "Anonymous"}
                       </span>{" "}
-                      •
+                      •{" "}
                       {formatDistanceToNow(new Date(comment.createdAt), {
                         addSuffix: true,
                       })}
                       {comment.updatedAt > comment.createdAt && " (edited)"}
-                    </div>
+                    </CardDescription>
 
                     {isAuthor && !isEditing && (
-                      <div className="flex space-x-1">
+                      <div className="flex gap-1">
                         <Button
                           variant="ghost"
-                          size="icon"
+                          size="icon-sm"
+                          aria-label="Edit comment"
                           onClick={() =>
                             handleStartEdit(comment.commentId, comment.content)
                           }
                         >
-                          <Edit className="h-3 w-3" />
+                          <Edit />
                         </Button>
                         <Button
                           variant="ghost"
-                          size="icon"
+                          size="icon-sm"
+                          aria-label="Delete comment"
                           onClick={() => handleDeleteComment(comment.commentId)}
+                          className="text-destructive hover:text-destructive"
                         >
-                          <Trash className="h-3 w-3 text-red-500" />
+                          <Trash />
                         </Button>
                       </div>
                     )}
                   </div>
+                </CardHeader>
 
+                <CardContent>
                   {isEditing ? (
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-2">
                       <Textarea
                         value={editContent}
                         onChange={(e) => setEditContent(e.target.value)}
                         rows={3}
                         disabled={submitting}
                       />
-                      <div className="flex space-x-2">
+                      <div className="flex gap-2">
                         <Button
                           size="sm"
                           onClick={() => handleSubmitEdit(comment.commentId)}
@@ -238,36 +292,45 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                       </div>
                     </div>
                   ) : (
-                    <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                    <p className="whitespace-pre-wrap text-sm text-foreground">
                       {comment.content}
                     </p>
                   )}
                 </CardContent>
 
-                <CardFooter className="pt-0 pb-3">
-                  <div className="flex items-center space-x-1">
+                <CardFooter>
+                  <div className="flex items-center gap-1">
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      aria-label="Upvote comment"
                       onClick={() => handleVoteComment(comment.commentId, true)}
-                      className="h-8 w-8 text-gray-500 hover:text-green-500"
+                      className="text-muted-foreground hover:text-success"
                     >
-                      <ChevronUp className="h-4 w-4" />
+                      <ChevronUp />
                     </Button>
                     <span
-                      className={`text-sm font-medium ${comment.votes > 0 ? "text-green-500" : comment.votes < 0 ? "text-red-500" : ""}`}
+                      className={cn(
+                        "min-w-6 text-center text-sm font-medium",
+                        comment.votes > 0
+                          ? "text-success"
+                          : comment.votes < 0
+                            ? "text-destructive"
+                            : "text-foreground",
+                      )}
                     >
                       {comment.votes || 0}
                     </span>
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      aria-label="Downvote comment"
                       onClick={() =>
                         handleVoteComment(comment.commentId, false)
                       }
-                      className="h-8 w-8 text-gray-500 hover:text-red-500"
+                      className="text-muted-foreground hover:text-destructive"
                     >
-                      <ChevronDown className="h-4 w-4" />
+                      <ChevronDown />
                     </Button>
                   </div>
                 </CardFooter>

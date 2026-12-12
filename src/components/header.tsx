@@ -6,23 +6,35 @@ import {
   LogoutLink,
   RegisterLink,
 } from "@kinde-oss/kinde-auth-nextjs/components";
-import { Menu } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, School, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Logo } from "./logo";
 
 const navItems = [
   { href: "/", label: "Home" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
+  { href: "/account/uni", label: "Universities" },
+  { href: "/account/suggest", label: "Suggestions" },
 ];
 
 const Header = ({
@@ -34,121 +46,195 @@ const Header = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
 
+  const initials =
+    `${user?.given_name?.[0] ?? ""}${user?.family_name?.[0] ?? ""}`.toUpperCase() ||
+    "U";
+
   const UserAvatar = () => (
-    <Avatar className="h-8 w-8">
+    <Avatar className="size-8">
       <AvatarImage
         src={user?.picture ?? undefined}
-        alt="User profile avatar"
+        alt={user?.given_name ? `${user.given_name}'s avatar` : "User avatar"}
         referrerPolicy="no-referrer"
       />
-      <AvatarFallback>
-        {user?.family_name?.[0]}
-        {user?.given_name?.[0]}
-      </AvatarFallback>
+      <AvatarFallback>{initials}</AvatarFallback>
     </Avatar>
   );
 
-  const AuthButtons = () => (
+  const AuthButtons = ({ fullWidth = false }: { fullWidth?: boolean }) => (
     <>
-      <Button variant="outline" asChild className="w-full sm:w-auto">
-        <LoginLink postLoginRedirectURL="/account/dashboard">Sign in</LoginLink>
-      </Button>
-      <Button asChild className="w-full sm:w-auto">
-        <RegisterLink postLoginRedirectURL="/">Join Community</RegisterLink>
-      </Button>
+      <Button
+        variant="outline"
+        render={(props) => (
+          <LoginLink {...props} postLoginRedirectURL="/account/dashboard">
+            Sign in
+          </LoginLink>
+        )}
+        nativeButton={false}
+        className={fullWidth ? "w-full" : undefined}
+      />
+      <Button
+        render={(props) => (
+          <RegisterLink {...props} postLoginRedirectURL="/account/dashboard">
+            Join Community
+          </RegisterLink>
+        )}
+        nativeButton={false}
+        className={fullWidth ? "w-full" : undefined}
+      />
     </>
   );
 
   const UserMenu = () => (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-          <UserAvatar />
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-full"
+            aria-label="Open user menu"
+          />
+        }
+      >
+        <UserAvatar />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="hidden lg:block">
-        <DropdownMenuItem asChild>
-          <a href="/account/dashboard" className="w-full cursor-pointer">
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+            <span className="truncate text-sm font-medium text-foreground">
+              {user?.given_name || "Student"} {user?.family_name || ""}
+            </span>
+            {user?.email && (
+              <span className="truncate text-xs text-muted-foreground">
+                {user.email}
+              </span>
+            )}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem render={<Link href="/account/dashboard" />}>
+            <LayoutDashboard />
             Dashboard
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href="/account/profile" className="w-full cursor-pointer">
-            Profile
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <LogoutLink className="w-full cursor-pointer">Log Out</LogoutLink>
-        </DropdownMenuItem>
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/account/uni" />}>
+            <School />
+            Universities
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/account/suggest" />}>
+            <Sparkles />
+            Suggestions
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            render={(props) => (
+              <LogoutLink {...props}>
+                <LogOut />
+                Log Out
+              </LogoutLink>
+            )}
+          />
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 
   return (
-    <header className="border-b sticky top-0 bg-background z-50">
-      <div className="container mx-auto px-4 py-4">
-        <div className="flex items-center justify-between">
-          <Logo />
+    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
+      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+        <Logo />
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center space-x-6">
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
-              >
-                {item.label}
-              </a>
-            ))}
-            <div className="hidden lg:flex items-center space-x-4">
-              {isAuthenticated ? <UserMenu /> : <AuthButtons />}
-            </div>
-          </nav>
+        {/* Desktop Navigation */}
+        <nav className="hidden items-center gap-6 lg:flex">
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {item.label}
+            </Link>
+          ))}
+          <div className="flex items-center gap-3">
+            {isAuthenticated ? <UserMenu /> : <AuthButtons />}
+          </div>
+        </nav>
 
-          {/* Tablet and Mobile Navigation */}
-          <div className="flex lg:hidden items-center space-x-4">
-            {isAuthenticated && <UserMenu />}
-            <Sheet open={isOpen} onOpenChange={setIsOpen}>
-              <SheetTrigger asChild>
-                <Button variant="outline" size="icon">
-                  <Menu className="h-6 w-6" />
-                  <span className="sr-only">Toggle menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-[300px] sm:w-[400px]">
-                <nav className="flex flex-col space-y-4 mt-4">
-                  {navItems.map((item) => (
-                    <a
-                      key={item.href}
-                      href={item.href}
-                      className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
-                      onClick={() => setIsOpen(false)}
-                    >
-                      {item.label}
-                    </a>
-                  ))}
-                  <div className="flex flex-col space-y-4 pt-4">
-                    {isAuthenticated ? (
-                      <>
-                        <div className="flex items-center space-x-4">
-                          <UserAvatar />
-                          <span className="text-sm font-medium">
+        {/* Tablet and Mobile Navigation */}
+        <div className="flex items-center gap-3 lg:hidden">
+          {isAuthenticated && <UserMenu />}
+          <Sheet open={isOpen} onOpenChange={setIsOpen}>
+            <SheetTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Toggle navigation menu"
+                />
+              }
+            >
+              <Menu />
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72 sm:w-80">
+              <SheetHeader>
+                <SheetTitle>Loop</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Primary navigation and account actions
+                </SheetDescription>
+              </SheetHeader>
+              <nav className="mt-4 flex flex-col gap-3">
+                {navItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+                {isAuthenticated && (
+                  <Link
+                    href="/account/dashboard"
+                    className="rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Dashboard
+                  </Link>
+                )}
+                <Separator className="my-2" />
+                <div className="flex flex-col gap-3">
+                  {isAuthenticated ? (
+                    <>
+                      <div className="flex items-center gap-3 px-1">
+                        <UserAvatar />
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate text-sm font-medium">
                             {user?.given_name} {user?.family_name}
                           </span>
+                          {user?.email && (
+                            <span className="truncate text-xs text-muted-foreground">
+                              {user.email}
+                            </span>
+                          )}
                         </div>
-                        <Button asChild variant="outline">
-                          <LogoutLink>Log Out</LogoutLink>
-                        </Button>
-                      </>
-                    ) : (
-                      <AuthButtons />
-                    )}
-                  </div>
-                </nav>
-              </SheetContent>
-            </Sheet>
-          </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        render={(props) => (
+                          <LogoutLink {...props}>Log Out</LogoutLink>
+                        )}
+                        nativeButton={false}
+                        className="w-full"
+                      />
+                    </>
+                  ) : (
+                    <AuthButtons fullWidth />
+                  )}
+                </div>
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
     </header>

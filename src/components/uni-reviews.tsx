@@ -1,59 +1,92 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { AlertCircle, Star } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StarRating } from "@/components/ui/star-rating";
 import { useReviews } from "@/hooks/useReviews";
 import { ReviewForm } from "./review-form";
-import { StarRating } from "./ui/star-rating";
 
 export function UniReviews({ universityId }: { universityId: string }) {
   const { data: reviews, isLoading, isError } = useReviews(universityId);
 
   return (
-    <div>
-      <h2 className="text-2xl font-bold mb-6">Reviews</h2>
+    <div className="flex flex-col gap-6">
       <ReviewForm universityId={universityId} />
 
-      <div className="mt-8 space-y-6">
-        {isLoading && (
-          <div className="flex justify-center items-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <span className="ml-2 text-gray-600">Loading reviews...</span>
-          </div>
-        )}
+      <div className="flex flex-col gap-4">
+        {isLoading &&
+          ["a", "b"].map((key) => (
+            <Card key={`review-skeleton-${key}`}>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-14 w-full" />
+              </CardContent>
+            </Card>
+          ))}
 
         {isError && (
-          <div className="bg-red-50 text-red-600 p-4 rounded-lg">
-            <p>Failed to load reviews. Please try again later.</p>
-          </div>
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>
+              Failed to load reviews. Please try again later.
+            </AlertDescription>
+          </Alert>
         )}
 
         {!isLoading && !isError && reviews?.length === 0 && (
-          <div className="bg-gray-50 p-6 rounded-lg text-center">
-            <p className="text-gray-600">
-              No reviews yet. Be the first to leave a review!
-            </p>
-          </div>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Star />
+              </EmptyMedia>
+              <EmptyTitle>No reviews yet</EmptyTitle>
+              <EmptyDescription>
+                Be the first student to share a review for this university.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         )}
 
         {!isLoading &&
           !isError &&
           reviews?.map((review) => (
-            <div key={review.id} className="bg-white rounded-lg shadow-sm p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <StarRating rating={review.rating} />
-                  <span className="text-gray-600">
-                    by {review.users.email.split("@")[0]}
+            <Card key={review.id}>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <StarRating rating={review.rating} />
+                    <span className="text-sm font-medium text-foreground">
+                      {review.users.email.split("@")[0]}
+                    </span>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {review.created_at
+                      ? new Date(review.created_at).toLocaleDateString()
+                      : "Unknown date"}
                   </span>
                 </div>
-                <span className="text-sm text-gray-500">
-                  {review.created_at
-                    ? new Date(review.created_at).toLocaleDateString()
-                    : "Unknown date"}
-                </span>
-              </div>
-              <p className="text-gray-700">{review.content}</p>
-            </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {review.content}
+                </p>
+              </CardContent>
+            </Card>
           ))}
       </div>
     </div>

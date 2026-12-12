@@ -1,8 +1,15 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  MessageSquare,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { postComment, postVoteComment } from "@/app/actions/uniComments";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,9 +18,20 @@ import {
   CardContent,
   CardFooter,
   CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Meter } from "@/components/ui/meter";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import type { UniComment, UniReply } from "@/lib/types/comments";
 import { cn } from "@/lib/utils";
 import { getUniversityComments } from "@/server/dbComments";
@@ -82,15 +100,15 @@ export function CommentsSection({ universityId }: { universityId: number }) {
   }, [voteState, universityId]);
 
   return (
-    <section className="w-full max-w-4xl mx-auto">
-      <h2 className="text-2xl font-bold mb-6">Comments</h2>
+    <section className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <h2 className="text-2xl font-bold tracking-tight">Comments</h2>
 
-      <Card className="mb-6">
-        <CardHeader className="pb-3">
-          <h3 className="text-lg font-medium">Add a Comment</h3>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Add a Comment</CardTitle>
         </CardHeader>
         <CardContent>
-          <form className="flex gap-4" action={postCommentAction}>
+          <form className="flex gap-3" action={postCommentAction}>
             <input type="hidden" name="universityId" value={universityId} />
             <Input
               name="content"
@@ -102,37 +120,66 @@ export function CommentsSection({ universityId }: { universityId: number }) {
             />
             <Button type="submit" disabled={isCommentPending}>
               {isCommentPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Posting
+                </>
               ) : (
                 "Post"
               )}
             </Button>
           </form>
         </CardContent>
-        <CardFooter className="pt-0">
-          {commentState.error && (
-            <p className="text-sm text-red-500">{commentState.error}</p>
-          )}
-          {commentState.success && commentState.message && (
-            <p className="text-sm text-green-500">{commentState.message}</p>
-          )}
-          {voteState.error && (
-            <p className="text-sm text-red-500">{voteState.error}</p>
-          )}
-        </CardFooter>
+        {(commentState.error ||
+          (commentState.success && commentState.message) ||
+          voteState.error) && (
+          <CardFooter className="flex flex-col items-stretch gap-2">
+            {commentState.error && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{commentState.error}</AlertDescription>
+              </Alert>
+            )}
+            {commentState.success && commentState.message && (
+              <Alert>
+                <CheckCircle2 className="text-success" />
+                <AlertDescription>{commentState.message}</AlertDescription>
+              </Alert>
+            )}
+            {voteState.error && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{voteState.error}</AlertDescription>
+              </Alert>
+            )}
+          </CardFooter>
+        )}
       </Card>
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         {isLoading ? (
-          <div className="flex justify-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
+          ["a", "b"].map((key) => (
+            <Card key={`comment-skeleton-${key}`}>
+              <CardHeader>
+                <Skeleton className="h-5 w-48" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-16 w-full" />
+              </CardContent>
+            </Card>
+          ))
         ) : comments.length === 0 ? (
-          <Card>
-            <CardContent className="py-8 text-center text-muted-foreground">
-              No comments yet. Be the first to share your thoughts!
-            </CardContent>
-          </Card>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <MessageSquare />
+              </EmptyMedia>
+              <EmptyTitle>No comments yet</EmptyTitle>
+              <EmptyDescription>
+                Be the first to share your thoughts!
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           comments.map((comment) => (
             <CommentItem
@@ -154,56 +201,52 @@ function CommentItem({
   comment: UniComment;
   voteAction: (formData: FormData) => void;
 }) {
-  // Calculate sentiment score based on upvotes vs downvotes
   const totalVotes = (comment.upvotes || 0) + (comment.downvotes || 0);
   const sentimentScore =
-    totalVotes > 0 ? ((comment.upvotes || 0) / totalVotes) * 100 : 50; // Default to neutral if no votes
+    totalVotes > 0 ? ((comment.upvotes || 0) / totalVotes) * 100 : 50;
 
   return (
     <Card
       className={cn(
-        "transition-all duration-300",
+        "transition-all duration-200",
         sentimentScore >= 80
-          ? "border-blue-300"
+          ? "border-success/40"
           : sentimentScore <= 30
-            ? "border-red-300"
+            ? "border-destructive/40"
             : "",
       )}
     >
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <Avatar>
               <AvatarImage
                 src={`https://i.pravatar.cc/150?u=${comment.userId}`}
+                alt={comment.userId || "User avatar"}
               />
               <AvatarFallback>
-                {comment.userId?.charAt(0) || "U"}
+                {comment.userId?.charAt(0)?.toUpperCase() || "U"}
               </AvatarFallback>
             </Avatar>
-            <div>
-              <p className="font-medium">{comment.userId}</p>
+            <div className="flex flex-col">
+              <p className="text-sm font-medium">{comment.userId}</p>
               <p className="text-xs text-muted-foreground">
                 {new Date(comment.createdAt || "").toLocaleDateString()}
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="ml-auto">
+          <Badge variant="outline">
             {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
           </Badge>
         </div>
       </CardHeader>
 
-      <CardContent>
-        <p className="text-sm">{comment.content}</p>
-
-        {/* Sentiment Meter */}
-        <div className="mt-4">
-          <Meter value={sentimentScore} size="sm" />
-        </div>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-sm leading-relaxed">{comment.content}</p>
+        <Meter value={sentimentScore} size="sm" />
       </CardContent>
 
-      <CardFooter className="flex flex-col items-start gap-4 pt-0">
+      <CardFooter className="flex flex-col items-start gap-4">
         <div className="flex gap-2">
           <form action={voteAction}>
             <input type="hidden" name="commentId" value={comment.commentId} />
@@ -212,9 +255,10 @@ function CommentItem({
               variant="outline"
               size="sm"
               type="submit"
-              className="text-green-600"
+              className="text-success"
             >
-              👍 {comment.upvotes || 0}
+              <ThumbsUp data-icon="inline-start" />
+              {comment.upvotes || 0}
             </Button>
           </form>
 
@@ -225,34 +269,39 @@ function CommentItem({
               variant="outline"
               size="sm"
               type="submit"
-              className="text-red-600"
+              className="text-destructive"
             >
-              👎 {comment.downvotes || 0}
+              <ThumbsDown data-icon="inline-start" />
+              {comment.downvotes || 0}
             </Button>
           </form>
         </div>
 
         {comment.replies && comment.replies.length > 0 && (
-          <div className="w-full space-y-3 border-l-2 pl-4 mt-2">
+          <div className="flex w-full flex-col gap-3">
+            <Separator />
             <h4 className="text-sm font-medium">Replies</h4>
-            {comment.replies.map((reply: UniReply) => (
-              <div key={reply.replyId} className="flex items-start gap-3">
-                <Avatar className="h-6 w-6">
-                  <AvatarImage
-                    src={`https://i.pravatar.cc/150?u=${reply.userId}`}
-                  />
-                  <AvatarFallback>
-                    {reply.userId?.charAt(0) || "U"}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="text-xs font-medium">{reply.userId}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {reply.content}
-                  </p>
+            <div className="flex flex-col gap-3 border-l-2 pl-4">
+              {comment.replies.map((reply: UniReply) => (
+                <div key={reply.replyId} className="flex items-start gap-3">
+                  <Avatar className="size-6">
+                    <AvatarImage
+                      src={`https://i.pravatar.cc/150?u=${reply.userId}`}
+                      alt={reply.userId || "User avatar"}
+                    />
+                    <AvatarFallback>
+                      {reply.userId?.charAt(0)?.toUpperCase() || "U"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col gap-0.5">
+                    <p className="text-xs font-medium">{reply.userId}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {reply.content}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </CardFooter>

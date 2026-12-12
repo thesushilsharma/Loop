@@ -1,12 +1,21 @@
 "use client";
 
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createSuggestion } from "@/app/actions/suggestions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 
 interface SuggestionFormProps {
@@ -26,7 +35,6 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
     setError(null);
     setSuccess(false);
 
-    // Create form data
     const formData = new FormData();
     formData.append("title", title);
     formData.append("content", content);
@@ -40,12 +48,10 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
           return;
         }
 
-        // Reset form
         setTitle("");
         setContent("");
         setSuccess(true);
 
-        // Refresh the page
         router.refresh();
       } catch (err) {
         console.error("Error creating suggestion:", err);
@@ -55,54 +61,73 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md">
-      <h2 className="text-2xl font-bold mb-4">Create a Suggestion</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>Submit a Suggestion</CardTitle>
+        <CardDescription>
+          Propose a feature or improvement for the community.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit}>
+          <FieldGroup>
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
 
-      {error && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+            {success && (
+              <Alert>
+                <CheckCircle2 className="text-success" />
+                <AlertDescription>
+                  Suggestion created successfully!
+                </AlertDescription>
+              </Alert>
+            )}
 
-      {success && (
-        <Alert className="mb-4 bg-green-100 dark:bg-green-900">
-          <AlertDescription>Suggestion created successfully!</AlertDescription>
-        </Alert>
-      )}
+            <Field>
+              <FieldLabel htmlFor="suggestion-title">Title</FieldLabel>
+              <Input
+                id="suggestion-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Enter a title for your suggestion"
+                required
+                minLength={3}
+                maxLength={200}
+                disabled={isPending}
+              />
+            </Field>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <Label htmlFor="title">Title</Label>
-          <Input
-            id="title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Enter a title for your suggestion"
-            required
-            minLength={3}
-            maxLength={200}
-            disabled={isPending}
-          />
-        </div>
+            <Field>
+              <FieldLabel htmlFor="suggestion-content">Details</FieldLabel>
+              <Textarea
+                id="suggestion-content"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="Describe your suggestion in detail"
+                required
+                minLength={10}
+                rows={5}
+                disabled={isPending}
+              />
+            </Field>
 
-        <div>
-          <Label htmlFor="content">Content</Label>
-          <Textarea
-            id="content"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Describe your suggestion in detail"
-            required
-            minLength={10}
-            rows={5}
-            disabled={isPending}
-          />
-        </div>
-
-        <Button type="submit" disabled={isPending} className="w-full">
-          {isPending ? "Submitting..." : "Submit Suggestion"}
-        </Button>
-      </form>
-    </div>
+            <Button type="submit" disabled={isPending} className="w-full">
+              {isPending ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Submitting...
+                </>
+              ) : (
+                "Submit Suggestion"
+              )}
+            </Button>
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

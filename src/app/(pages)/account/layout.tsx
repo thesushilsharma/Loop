@@ -1,13 +1,21 @@
 import { LogoutLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
+import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
+import { Button } from "@/components/ui/button";
+
+const accountNavItems = [
+  { href: "/account/dashboard", label: "Dashboard" },
+  { href: "/account/uni", label: "Universities" },
+  { href: "/account/suggest", label: "Suggestions" },
+];
 
 async function AccountGreeting() {
   const { getUser } = getKindeServerSession();
   const user = await getUser();
 
   return (
-    <span className="text-muted-foreground">
+    <span className="hidden text-sm text-muted-foreground sm:inline">
       Welcome, {user?.given_name || "User"}
     </span>
   );
@@ -15,35 +23,52 @@ async function AccountGreeting() {
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       {/* Header */}
-      <header>
-        <nav className="border-b border-border bg-card backdrop-blur-lg">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex justify-between items-center h-16">
-              {/* Logo */}
-              <div className="text-xl font-bold text-primary">Loop</div>
-
-              {/* User Info and Logout */}
-              <div className="flex items-center gap-6">
-                <Suspense
-                  fallback={
-                    <span className="text-muted-foreground">Welcome, User</span>
-                  }
+      <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur-md">
+        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-6">
+            <Link
+              href="/account/dashboard"
+              className="text-xl font-bold tracking-tight text-primary"
+            >
+              Loop
+            </Link>
+            <div className="hidden items-center gap-4 md:flex">
+              {accountNavItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <AccountGreeting />
-                </Suspense>
-                <LogoutLink className="text-muted-foreground hover:text-primary transition-colors">
-                  Log out
-                </LogoutLink>
-              </div>
+                  {item.label}
+                </Link>
+              ))}
             </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Suspense
+              fallback={
+                <span className="hidden text-sm text-muted-foreground sm:inline">
+                  Welcome, User
+                </span>
+              }
+            >
+              <AccountGreeting />
+            </Suspense>
+            <Button
+              variant="outline"
+              size="sm"
+              render={<LogoutLink>Log out</LogoutLink>}
+              nativeButton={false}
+            />
           </div>
         </nav>
       </header>
 
       {/* Main Content */}
-      {children}
+      <div className="flex-1">{children}</div>
     </div>
   );
 }

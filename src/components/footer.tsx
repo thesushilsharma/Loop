@@ -13,7 +13,7 @@ export async function Footer() {
         <p className="text-sm text-muted-foreground">
           © {currentYear} Loop. All rights reserved.
         </p>
-        <div className="flex items-center space-x-4 mt-4 md:mt-0">
+        <div className="mt-4 flex items-center gap-4 md:mt-0">
           <Link
             href="https://github.com"
             target="_blank"

@@ -1,14 +1,17 @@
 import { Star, StarHalf } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
 interface StarRatingProps {
   rating: number;
   className?: string;
 }
 
-export function StarRating({ rating, className = "" }: StarRatingProps) {
+const STAR_KEYS = ["one", "two", "three", "four", "five"] as const;
+
+export function StarRating({ rating, className }: StarRatingProps) {
   const fullStars = Math.floor(rating);
   const hasHalfStar = rating % 1 >= 0.5;
-  const STAR_KEYS = ["one", "two", "three", "four", "five"];
   const statuses = STAR_KEYS.map((_, idx) => {
     if (idx < fullStars) return "full" as const;
     if (idx === fullStars && hasHalfStar) return "half" as const;
@@ -16,23 +19,35 @@ export function StarRating({ rating, className = "" }: StarRatingProps) {
   });
 
   return (
-    <div className={`flex items-center ${className}`}>
+    <div
+      role="img"
+      className={cn("flex items-center gap-0.5", className)}
+      aria-label={`Rated ${rating} out of 5 stars`}
+    >
       {statuses.map((status, idx) => {
         const key = STAR_KEYS[idx];
         if (status === "full") {
           return (
             <Star
               key={`full-${key}`}
-              className="w-5 h-5 fill-yellow-400 text-yellow-400"
+              className="size-4 fill-warning text-warning"
             />
           );
         }
         if (status === "half") {
           return (
-            <StarHalf key={`half-${key}`} className="w-5 h-5 text-yellow-400" />
+            <StarHalf
+              key={`half-${key}`}
+              className="size-4 fill-warning text-warning"
+            />
           );
         }
-        return <Star key={`empty-${key}`} className="w-5 h-5 text-gray-300" />;
+        return (
+          <Star
+            key={`empty-${key}`}
+            className="size-4 text-muted-foreground/30"
+          />
+        );
       })}
     </div>
   );
