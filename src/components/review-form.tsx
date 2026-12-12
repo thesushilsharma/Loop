@@ -198,7 +198,7 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                 {...register("content")}
                 rows={4}
                 maxLength={2000}
-                placeholder="Share your experience..."
+                placeholder="Share your experience…"
                 disabled={isPending}
                 aria-invalid={!!errors.content}
               />
@@ -208,15 +208,15 @@ export function ReviewForm({ universityId }: { universityId: string }) {
             </Field>
 
             {formState?.error && (
-              <Alert variant="destructive">
-                <AlertCircle />
+              <Alert variant="destructive" aria-live="polite">
+                <AlertCircle aria-hidden="true" />
                 <AlertDescription>{formState.error}</AlertDescription>
               </Alert>
             )}
 
             {formState?.success && formState.message && (
-              <Alert>
-                <CheckCircle2 className="text-success" />
+              <Alert aria-live="polite">
+                <CheckCircle2 className="text-success" aria-hidden="true" />
                 <AlertDescription>{formState.message}</AlertDescription>
               </Alert>
             )}
@@ -226,7 +226,7 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                 {isPending ? (
                   <>
                     <Spinner data-icon="inline-start" />
-                    Submitting...
+                    Submitting…
                   </>
                 ) : (
                   "Submit Review"

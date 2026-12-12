@@ -61,8 +61,9 @@ export function PostForm({ universityId }: { universityId: string }) {
               <Input
                 id="discussion-title"
                 name="title"
+                autoComplete="off"
                 maxLength={200}
-                placeholder="Discussion title"
+                placeholder="Discussion title…"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 disabled={isPending}
@@ -79,18 +80,21 @@ export function PostForm({ universityId }: { universityId: string }) {
                 maxLength={2000}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="What's on your mind?"
+                placeholder="What's on your mind…"
                 disabled={isPending}
                 required
               />
             </Field>
 
             {formState?.message && (
-              <Alert variant={formState.success ? "default" : "destructive"}>
+              <Alert
+                aria-live="polite"
+                variant={formState.success ? "default" : "destructive"}
+              >
                 {formState.success ? (
-                  <CheckCircle2 className="text-success" />
+                  <CheckCircle2 className="text-success" aria-hidden="true" />
                 ) : (
-                  <AlertCircle />
+                  <AlertCircle aria-hidden="true" />
                 )}
                 <AlertDescription>{formState.message}</AlertDescription>
               </Alert>
@@ -101,7 +105,7 @@ export function PostForm({ universityId }: { universityId: string }) {
                 {isPending ? (
                   <>
                     <Spinner data-icon="inline-start" />
-                    Posting...
+                    Posting…
                   </>
                 ) : (
                   "Post Discussion"

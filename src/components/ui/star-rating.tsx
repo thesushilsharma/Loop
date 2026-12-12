@@ -30,6 +30,7 @@ export function StarRating({ rating, className }: StarRatingProps) {
           return (
             <Star
               key={`full-${key}`}
+              aria-hidden="true"
               className="size-4 fill-warning text-warning"
             />
           );
@@ -38,6 +39,7 @@ export function StarRating({ rating, className }: StarRatingProps) {
           return (
             <StarHalf
               key={`half-${key}`}
+              aria-hidden="true"
               className="size-4 fill-warning text-warning"
             />
           );
@@ -45,6 +47,7 @@ export function StarRating({ rating, className }: StarRatingProps) {
         return (
           <Star
             key={`empty-${key}`}
+            aria-hidden="true"
             className="size-4 text-muted-foreground/30"
           />
         );

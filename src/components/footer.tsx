@@ -20,7 +20,7 @@ export async function Footer() {
             rel="noopener noreferrer"
             className="text-muted-foreground hover:text-primary"
           >
-            <SiGithub className="h-5 w-5" />
+            <SiGithub className="h-5 w-5" aria-hidden="true" />
             <span className="sr-only">GitHub</span>
           </Link>
           <Link
@@ -29,7 +29,7 @@ export async function Footer() {
             rel="noopener noreferrer"
             className="text-muted-foreground hover:text-primary"
           >
-            <SiLinkedin className="h-5 w-5" />
+            <SiLinkedin className="h-5 w-5" aria-hidden="true" />
             <span className="sr-only">LinkedIn</span>
           </Link>
         </div>

@@ -69,7 +69,7 @@ async function UniversityContent({
           </EmptyHeader>
           <EmptyContent>
             <Button render={<Link href="/account/uni" />} nativeButton={false}>
-              <ArrowLeft data-icon="inline-start" />
+              <ArrowLeft data-icon="inline-start" aria-hidden="true" />
               Back to Universities
             </Button>
           </EmptyContent>
@@ -89,7 +89,7 @@ async function UniversityContent({
           render={<Link href="/account/uni" />}
           nativeButton={false}
         >
-          <ArrowLeft data-icon="inline-start" />
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           All Universities
         </Button>
       </div>
@@ -106,7 +106,7 @@ async function UniversityContent({
         </div>
         <h1
           dir="auto"
-          className="text-3xl font-bold tracking-tight text-foreground wrap-anywhere md:text-4xl"
+          className="text-3xl font-bold tracking-tight text-balance text-foreground wrap-anywhere md:text-4xl"
         >
           {university.title}
         </h1>
@@ -139,7 +139,7 @@ async function UniversityContent({
               {university.description && (
                 <p
                   dir="auto"
-                  className="leading-relaxed text-muted-foreground wrap-anywhere"
+                  className="leading-relaxed text-pretty text-muted-foreground wrap-anywhere"
                 >
                   {university.description}
                 </p>
@@ -155,9 +155,12 @@ async function UniversityContent({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        <Globe data-icon="inline-start" />
+                        <Globe data-icon="inline-start" aria-hidden="true" />
                         Visit Website
-                        <ExternalLink data-icon="inline-end" />
+                        <ExternalLink
+                          data-icon="inline-end"
+                          aria-hidden="true"
+                        />
                       </a>
                     }
                     nativeButton={false}
@@ -174,7 +177,10 @@ async function UniversityContent({
                         rel="noopener noreferrer"
                       >
                         LinkedIn
-                        <ExternalLink data-icon="inline-end" />
+                        <ExternalLink
+                          data-icon="inline-end"
+                          aria-hidden="true"
+                        />
                       </a>
                     }
                     nativeButton={false}
@@ -197,7 +203,10 @@ async function UniversityContent({
             <CardContent className="flex flex-col gap-4">
               {university.address && (
                 <div className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <MapPin
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-primary"
+                  />
                   <span dir="auto" className="min-w-0 wrap-anywhere">
                     {university.address}
                   </span>

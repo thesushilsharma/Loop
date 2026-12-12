@@ -72,17 +72,17 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
         <form onSubmit={handleSubmit}>
           <FieldGroup>
             {error && (
-              <Alert variant="destructive">
-                <AlertCircle />
+              <Alert variant="destructive" aria-live="polite">
+                <AlertCircle aria-hidden="true" />
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
 
             {success && (
-              <Alert>
-                <CheckCircle2 className="text-success" />
+              <Alert aria-live="polite">
+                <CheckCircle2 className="text-success" aria-hidden="true" />
                 <AlertDescription>
-                  Suggestion created successfully!
+                  Suggestion created successfully.
                 </AlertDescription>
               </Alert>
             )}
@@ -91,9 +91,10 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
               <FieldLabel htmlFor="suggestion-title">Title</FieldLabel>
               <Input
                 id="suggestion-title"
+                autoComplete="off"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Enter a title for your suggestion"
+                placeholder="Enter a title for your suggestion…"
                 required
                 minLength={3}
                 maxLength={200}
@@ -107,7 +108,7 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
                 id="suggestion-content"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="Describe your suggestion in detail"
+                placeholder="Describe your suggestion in detail…"
                 required
                 minLength={10}
                 maxLength={2000}
@@ -123,7 +124,7 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
               {isPending ? (
                 <>
                   <Spinner data-icon="inline-start" />
-                  Submitting...
+                  Submitting…
                 </>
               ) : (
                 "Submit Suggestion"

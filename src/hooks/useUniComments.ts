@@ -9,5 +9,3 @@ export function useComments(universityId: number) {
     enabled: !!universityId, // Only fetch if universityId is provided
   });
 }
-
-

@@ -41,7 +41,7 @@ export function UniReviews({ universityId }: { universityId: string }) {
 
         {isError && (
           <Alert variant="destructive">
-            <AlertCircle />
+            <AlertCircle aria-hidden="true" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>
               Failed to load reviews. Please try again later.
@@ -53,7 +53,7 @@ export function UniReviews({ universityId }: { universityId: string }) {
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <Star />
+                <Star aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No reviews yet</EmptyTitle>
               <EmptyDescription>

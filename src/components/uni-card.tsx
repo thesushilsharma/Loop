@@ -40,7 +40,7 @@ export function UniCard({ uni }: { uni: University }) {
   const trimmedDescription = uni.description?.trim();
 
   return (
-    <Card className="flex flex-col justify-between transition-all duration-200 hover:border-primary/40 hover:shadow-md">
+    <Card className="flex flex-col justify-between transition-[border-color,box-shadow] duration-150 [content-visibility:auto] [contain-intrinsic-size:auto_360px] hover:border-primary/40 hover:shadow-md">
       <div className="flex min-w-0 flex-col gap-4">
         <CardHeader>
           {showImage && uni.imageUrl ? (
@@ -67,7 +67,7 @@ export function UniCard({ uni }: { uni: University }) {
           </CardTitle>
           {trimmedAddress && (
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <MapPin className="size-3.5 shrink-0" />
+              <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
               <span
                 dir="auto"
                 title={trimmedAddress}
@@ -117,7 +117,7 @@ export function UniCard({ uni }: { uni: University }) {
           className="w-full"
         >
           View Details
-          <ArrowUpRight data-icon="inline-end" />
+          <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
         </Button>
       </CardFooter>
     </Card>

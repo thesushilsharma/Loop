@@ -9,7 +9,7 @@ export default function BreakUiPage() {
 
   return (
     <Suspense
-      fallback={<div className="p-8 text-sm">Loading break-ui harness...</div>}
+      fallback={<div className="p-8 text-sm">Loading break-ui harness…</div>}
     >
       <BreakUiHarness />
     </Suspense>

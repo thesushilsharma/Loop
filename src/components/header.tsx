@@ -127,15 +127,15 @@ const Header = ({
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem render={<Link href="/account/dashboard" />}>
-            <LayoutDashboard />
+            <LayoutDashboard aria-hidden="true" />
             Dashboard
           </DropdownMenuItem>
           <DropdownMenuItem render={<Link href="/account/uni" />}>
-            <School />
+            <School aria-hidden="true" />
             Universities
           </DropdownMenuItem>
           <DropdownMenuItem render={<Link href="/account/suggest" />}>
-            <Sparkles />
+            <Sparkles aria-hidden="true" />
             Suggestions
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -143,7 +143,7 @@ const Header = ({
             variant="destructive"
             render={(props) => (
               <LogoutLink {...props}>
-                <LogOut />
+                <LogOut aria-hidden="true" />
                 Log Out
               </LogoutLink>
             )}
@@ -187,11 +187,11 @@ const Header = ({
                 />
               }
             >
-              <Menu />
+              <Menu aria-hidden="true" />
             </SheetTrigger>
             <SheetContent side="right" className="w-72 sm:w-80">
               <SheetHeader>
-                <SheetTitle>Loop</SheetTitle>
+                <SheetTitle translate="no">Loop</SheetTitle>
                 <SheetDescription className="sr-only">
                   Primary navigation and account actions
                 </SheetDescription>

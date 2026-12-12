@@ -17,8 +17,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Bring Your Own Laptop",
-  description: "Building Blocks for Students",
+  title: "Loop — Student University Reviews & Discussions",
+  description:
+    "Explore universities, read authentic student reviews, and join campus discussions.",
 };
 
 export const viewport: Viewport = {
@@ -28,8 +29,8 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
   colorScheme: "light dark",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fcfcfd" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1017" },
+    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1117" },
   ],
 };
 
@@ -40,9 +41,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <body
           className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         >
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-md"
+          >
+            Skip to main content
+          </a>
           <QueryProvider>
             <NuqsAdapter>
-              <main>{children}</main>
+              <main id="main-content" tabIndex={-1} className="outline-none">
+                {children}
+              </main>
             </NuqsAdapter>
           </QueryProvider>
           <Toaster />

@@ -44,7 +44,7 @@ export function Discussions({ universityId }: { universityId: string }) {
 
         {isError && (
           <Alert variant="destructive">
-            <AlertCircle />
+            <AlertCircle aria-hidden="true" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>
               Failed to load discussions. Please try again later.
@@ -56,7 +56,7 @@ export function Discussions({ universityId }: { universityId: string }) {
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <MessageSquare />
+                <MessageSquare aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No discussions yet</EmptyTitle>
               <EmptyDescription>

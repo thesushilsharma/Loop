@@ -30,7 +30,8 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-6">
             <Link
               href="/account/dashboard"
-              className="text-xl font-bold tracking-tight text-primary"
+              translate="no"
+              className="text-xl font-bold tracking-tight text-foreground transition-colors hover:text-primary"
             >
               Loop
             </Link>

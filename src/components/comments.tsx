@@ -118,9 +118,10 @@ export function CommentsSection({ universityId }: { universityId: number }) {
             <input type="hidden" name="universityId" value={universityId} />
             <Input
               name="content"
+              autoComplete="off"
               enterKeyHint="send"
               maxLength={1000}
-              placeholder="Share your thoughts..."
+              placeholder="Share your thoughts…"
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               required
@@ -143,20 +144,20 @@ export function CommentsSection({ universityId }: { universityId: number }) {
           voteState.error) && (
           <CardFooter className="flex flex-col items-stretch gap-2">
             {commentState.error && (
-              <Alert variant="destructive">
-                <AlertCircle />
+              <Alert variant="destructive" aria-live="polite">
+                <AlertCircle aria-hidden="true" />
                 <AlertDescription>{commentState.error}</AlertDescription>
               </Alert>
             )}
             {commentState.success && commentState.message && (
-              <Alert>
-                <CheckCircle2 className="text-success" />
+              <Alert aria-live="polite">
+                <CheckCircle2 className="text-success" aria-hidden="true" />
                 <AlertDescription>{commentState.message}</AlertDescription>
               </Alert>
             )}
             {voteState.error && (
-              <Alert variant="destructive">
-                <AlertCircle />
+              <Alert variant="destructive" aria-live="polite">
+                <AlertCircle aria-hidden="true" />
                 <AlertDescription>{voteState.error}</AlertDescription>
               </Alert>
             )}
@@ -180,7 +181,7 @@ export function CommentsSection({ universityId }: { universityId: number }) {
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <MessageSquare />
+                <MessageSquare aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No comments yet</EmptyTitle>
               <EmptyDescription>
@@ -216,7 +217,7 @@ function CommentItem({
   return (
     <Card
       className={cn(
-        "transition-all duration-200",
+        "transition-[border-color,box-shadow] duration-150",
         sentimentScore >= 80
           ? "border-success/40"
           : sentimentScore <= 30
@@ -269,7 +270,7 @@ function CommentItem({
               type="submit"
               className="text-success tabular-nums"
             >
-              <ThumbsUp data-icon="inline-start" />
+              <ThumbsUp data-icon="inline-start" aria-hidden="true" />
               {formatCount(comment.upvotes || 0, true)}
             </Button>
           </form>
@@ -283,7 +284,7 @@ function CommentItem({
               type="submit"
               className="text-destructive tabular-nums"
             >
-              <ThumbsDown data-icon="inline-start" />
+              <ThumbsDown data-icon="inline-start" aria-hidden="true" />
               {formatCount(comment.downvotes || 0, true)}
             </Button>
           </form>

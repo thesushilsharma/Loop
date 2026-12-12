@@ -3,66 +3,66 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: hsl(220 20% 99%);
-  --foreground: hsl(224 35% 11%);
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(224 35% 11%);
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(224 35% 11%);
-  --primary: hsl(245 75% 58%);
-  --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(220 18% 94%);
-  --secondary-foreground: hsl(224 35% 15%);
-  --muted: hsl(220 16% 95%);
-  --muted-foreground: hsl(220 12% 44%);
-  --accent: hsl(245 35% 95%);
-  --accent-foreground: hsl(245 65% 38%);
-  --destructive: hsl(0 78% 55%);
-  --destructive-foreground: hsl(0 0% 100%);
-  --success: hsl(152 65% 38%);
-  --success-foreground: hsl(0 0% 100%);
-  --warning: hsl(38 92% 50%);
-  --warning-foreground: hsl(38 90% 12%);
-  --border: hsl(220 16% 89%);
-  --input: hsl(220 16% 85%);
-  --ring: hsl(245 75% 58%);
+  --background: #faf9f6;
+  --foreground: #141824;
+  --card: #ffffff;
+  --card-foreground: #141824;
+  --popover: #ffffff;
+  --popover-foreground: #141824;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #eef1f7;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f2f6;
+  --muted-foreground: #525b6d;
+  --accent: #eff4ff;
+  --accent-foreground: #1e3a8a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --warning: #d97706;
+  --warning-foreground: #451a03;
+  --border: #e3e6ee;
+  --input: #d6dbe6;
+  --ring: #1d4ed8;
   --radius: 0.625rem;
-  --chart-1: hsl(245 75% 58%);
-  --chart-2: hsl(185 75% 42%);
-  --chart-3: hsl(38 92% 50%);
-  --chart-4: hsl(280 68% 58%);
-  --chart-5: hsl(152 65% 42%);
+  --chart-1: #1d4ed8;
+  --chart-2: #0f766e;
+  --chart-3: #d97706;
+  --chart-4: #4338ca;
+  --chart-5: #15803d;
 }
 
 .dark {
-  --background: hsl(224 30% 7%);
-  --foreground: hsl(220 20% 96%);
-  --card: hsl(224 25% 10%);
-  --card-foreground: hsl(220 20% 96%);
-  --popover: hsl(224 25% 10%);
-  --popover-foreground: hsl(220 20% 96%);
-  --primary: hsl(245 80% 67%);
-  --primary-foreground: hsl(224 30% 8%);
-  --secondary: hsl(224 20% 16%);
-  --secondary-foreground: hsl(220 20% 94%);
-  --muted: hsl(224 20% 15%);
-  --muted-foreground: hsl(220 12% 65%);
-  --accent: hsl(245 30% 20%);
-  --accent-foreground: hsl(245 85% 82%);
-  --destructive: hsl(0 72% 60%);
-  --destructive-foreground: hsl(0 0% 100%);
-  --success: hsl(152 65% 52%);
-  --success-foreground: hsl(152 90% 10%);
-  --warning: hsl(38 92% 60%);
-  --warning-foreground: hsl(38 90% 10%);
-  --border: hsl(224 20% 20%);
-  --input: hsl(224 20% 22%);
-  --ring: hsl(245 80% 67%);
-  --chart-1: hsl(245 80% 67%);
-  --chart-2: hsl(185 75% 55%);
-  --chart-3: hsl(38 92% 60%);
-  --chart-4: hsl(280 70% 68%);
-  --chart-5: hsl(152 65% 52%);
+  --background: #0e1117;
+  --foreground: #f4f6fa;
+  --card: #151a23;
+  --card-foreground: #f4f6fa;
+  --popover: #151a23;
+  --popover-foreground: #f4f6fa;
+  --primary: #60a5fa;
+  --primary-foreground: #0b1220;
+  --secondary: #1e2636;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1a202c;
+  --muted-foreground: #9aa4b8;
+  --accent: #1e293b;
+  --accent-foreground: #bfdbfe;
+  --destructive: #f87171;
+  --destructive-foreground: #1a0707;
+  --success: #4ade80;
+  --success-foreground: #052e16;
+  --warning: #fbbf24;
+  --warning-foreground: #451a03;
+  --border: #262e3f;
+  --input: #2c3548;
+  --ring: #60a5fa;
+  --chart-1: #60a5fa;
+  --chart-2: #2dd4bf;
+  --chart-3: #fbbf24;
+  --chart-4: #818cf8;
+  --chart-5: #4ade80;
 }
 
 @theme inline {
@@ -108,7 +108,14 @@
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
-    overscroll-behavior: none;
+  }
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+  [id] {
+    scroll-margin-top: 5rem;
   }
   * {
     @apply border-border outline-ring/50;
@@ -138,5 +145,16 @@
     [data-slot="select-trigger"] {
       font-size: 16px;
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
   }
 }

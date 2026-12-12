@@ -10,10 +10,8 @@ import {
   Edit,
   Lightbulb,
   MessageSquare,
-  Trash,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmDeleteButton } from "@/components/ui/confirm-delete-button";
 import {
   Empty,
   EmptyDescription,
@@ -60,32 +59,38 @@ export function SuggestionList({
     useSuggestions(universityId, { enabled: !hasInitial });
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [votingId, setVotingId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const router = useRouter();
   const { user } = useKindeBrowserClient();
 
   const displaySuggestions = hasInitial ? initialSuggestions : suggestions;
 
   const handleVote = async (postId: number, isUpvote: boolean) => {
     setVotingId(postId);
+    setActionError(null);
 
     const formData = new FormData();
     formData.append("postId", postId.toString());
     formData.append("isUpvote", isUpvote.toString());
 
-    await voteSuggestion(formData);
+    const result = await voteSuggestion(formData);
+    if (result?.error) {
+      setActionError(result.error);
+    }
     setVotingId(null);
   };
 
   const handleDelete = async (postId: number) => {
-    if (!confirm("Are you sure you want to delete this suggestion?")) return;
-
     setDeletingId(postId);
+    setActionError(null);
 
     const formData = new FormData();
     formData.append("postId", postId.toString());
 
-    await deleteSuggestion(formData);
+    const result = await deleteSuggestion(formData);
+    if (result?.error) {
+      setActionError(result.error);
+    }
     setDeletingId(null);
   };
 
@@ -112,8 +117,8 @@ export function SuggestionList({
 
   if (error && !hasInitial) {
     return (
-      <Alert variant="destructive">
-        <AlertCircle />
+      <Alert variant="destructive" aria-live="polite">
+        <AlertCircle aria-hidden="true" />
         <AlertTitle>Error loading suggestions</AlertTitle>
         <AlertDescription>{error}</AlertDescription>
       </Alert>
@@ -125,7 +130,7 @@ export function SuggestionList({
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <Lightbulb />
+            <Lightbulb aria-hidden="true" />
           </EmptyMedia>
           <EmptyTitle>No suggestions yet</EmptyTitle>
           <EmptyDescription>
@@ -147,6 +152,13 @@ export function SuggestionList({
 
   return (
     <div className="flex flex-col gap-6">
+      {actionError && (
+        <Alert variant="destructive" aria-live="polite">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
+
       <div className="flex flex-col gap-4">
         {visibleSuggestions.map((suggestion) => {
           const isAuthor = user?.id === suggestion.authId;
@@ -159,7 +171,7 @@ export function SuggestionList({
           return (
             <Card
               key={suggestion.postId}
-              className="transition-all duration-200 hover:border-primary/40 hover:shadow-md"
+              className="transition-[border-color,box-shadow] duration-150 [content-visibility:auto] [contain-intrinsic-size:auto_220px] hover:border-primary/40 hover:shadow-md"
             >
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
@@ -169,7 +181,7 @@ export function SuggestionList({
                   >
                     <CardTitle
                       dir="auto"
-                      className="text-xl leading-snug wrap-anywhere"
+                      className="text-balance text-xl leading-snug wrap-anywhere"
                     >
                       {suggestion.title}
                     </CardTitle>
@@ -180,24 +192,20 @@ export function SuggestionList({
                         variant="ghost"
                         size="icon-sm"
                         aria-label="Edit suggestion"
-                        onClick={() =>
-                          router.push(
-                            `/account/suggest/${suggestion.postId}/edit`,
-                          )
+                        render={
+                          <Link
+                            href={`/account/suggest/${suggestion.postId}/edit`}
+                          />
                         }
+                        nativeButton={false}
                       >
-                        <Edit />
+                        <Edit aria-hidden="true" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Delete suggestion"
-                        onClick={() => handleDelete(suggestion.postId)}
+                      <ConfirmDeleteButton
+                        label="Delete suggestion"
+                        onConfirm={() => handleDelete(suggestion.postId)}
                         disabled={deletingId === suggestion.postId}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash />
-                      </Button>
+                      />
                     </div>
                   )}
                 </div>
@@ -212,10 +220,10 @@ export function SuggestionList({
               <CardContent>
                 <p
                   dir="auto"
-                  className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
+                  className="text-pretty text-sm leading-relaxed text-muted-foreground wrap-anywhere"
                 >
                   {suggestion.content.length > 200
-                    ? `${suggestion.content.substring(0, 200)}...`
+                    ? `${suggestion.content.substring(0, 200)}…`
                     : suggestion.content}
                 </p>
               </CardContent>
@@ -234,7 +242,7 @@ export function SuggestionList({
                         suggestion.isUpVote && "text-success",
                       )}
                     >
-                      <ChevronUp />
+                      <ChevronUp aria-hidden="true" />
                     </Button>
                     <span
                       title={formatCount(votes)}
@@ -260,7 +268,7 @@ export function SuggestionList({
                         suggestion.isUpVote === false && "text-destructive",
                       )}
                     >
-                      <ChevronDown />
+                      <ChevronDown aria-hidden="true" />
                     </Button>
                   </div>
 
@@ -268,7 +276,10 @@ export function SuggestionList({
                     href={`/account/suggest/${suggestion.postId}`}
                     className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums transition-colors hover:text-primary"
                   >
-                    <MessageSquare className="size-4 shrink-0" />
+                    <MessageSquare
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>
                       {formatCountLabel(
                         suggestion.comments?.length || 0,
@@ -303,7 +314,7 @@ export function SuggestionList({
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={safePage <= 1}
             >
-              <ChevronLeft data-icon="inline-start" />
+              <ChevronLeft data-icon="inline-start" aria-hidden="true" />
               Previous
             </Button>
             <span className="text-sm text-muted-foreground tabular-nums">
@@ -316,7 +327,7 @@ export function SuggestionList({
               disabled={safePage >= totalPages}
             >
               Next
-              <ChevronRight data-icon="inline-end" />
+              <ChevronRight data-icon="inline-end" aria-hidden="true" />
             </Button>
           </div>
         </div>

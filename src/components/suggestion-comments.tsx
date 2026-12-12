@@ -9,7 +9,6 @@ import {
   ChevronUp,
   Edit,
   MessageSquare,
-  Trash,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -21,6 +20,7 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
+import { ConfirmDeleteButton } from "@/components/ui/confirm-delete-button";
 import {
   Empty,
   EmptyDescription,
@@ -121,8 +121,6 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
   };
 
   const handleDeleteComment = async (commentId: number) => {
-    if (!confirm("Are you sure you want to delete this comment?")) return;
-
     setActionError(null);
 
     const formData = new FormData();
@@ -171,7 +169,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                 ref={commentInputRef}
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Add a comment..."
+                placeholder="Add a comment…"
                 rows={3}
                 maxLength={MAX_COMMENT_LENGTH}
                 disabled={submitting}
@@ -179,8 +177,8 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
             </Field>
 
             {actionError && (
-              <Alert variant="destructive">
-                <AlertCircle />
+              <Alert variant="destructive" aria-live="polite">
+                <AlertCircle aria-hidden="true" />
                 <AlertDescription>{actionError}</AlertDescription>
               </Alert>
             )}
@@ -190,7 +188,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                 {submitting ? (
                   <>
                     <Spinner data-icon="inline-start" />
-                    Posting...
+                    Posting…
                   </>
                 ) : (
                   "Post Comment"
@@ -220,15 +218,15 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
             </Card>
           ))
         ) : error ? (
-          <Alert variant="destructive">
-            <AlertCircle />
+          <Alert variant="destructive" aria-live="polite">
+            <AlertCircle aria-hidden="true" />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : comments.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <MessageSquare />
+                <MessageSquare aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No comments yet</EmptyTitle>
               <EmptyDescription>
@@ -278,19 +276,14 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                               )
                             }
                           >
-                            <Edit />
+                            <Edit aria-hidden="true" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Delete comment"
-                            onClick={() =>
+                          <ConfirmDeleteButton
+                            label="Delete comment"
+                            onConfirm={() =>
                               handleDeleteComment(comment.commentId)
                             }
-                            className="text-destructive hover:text-destructive"
-                          >
-                            <Trash />
-                          </Button>
+                          />
                         </div>
                       )}
                     </div>
@@ -345,7 +338,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                         }
                         className="text-muted-foreground hover:text-success"
                       >
-                        <ChevronUp />
+                        <ChevronUp aria-hidden="true" />
                       </Button>
                       <span
                         title={formatCount(votes)}
@@ -369,7 +362,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                         }
                         className="text-muted-foreground hover:text-destructive"
                       >
-                        <ChevronDown />
+                        <ChevronDown aria-hidden="true" />
                       </Button>
                     </div>
                   </CardFooter>
@@ -391,7 +384,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={safePage <= 1}
                   >
-                    <ChevronLeft data-icon="inline-start" />
+                    <ChevronLeft data-icon="inline-start" aria-hidden="true" />
                     Previous
                   </Button>
                   <span className="text-sm text-muted-foreground tabular-nums">
@@ -404,7 +397,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                     disabled={safePage >= totalPages}
                   >
                     Next
-                    <ChevronRight data-icon="inline-end" />
+                    <ChevronRight data-icon="inline-end" aria-hidden="true" />
                   </Button>
                 </div>
               </div>

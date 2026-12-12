@@ -35,7 +35,7 @@ import { formatCount } from "@/lib/utils";
 const PAGE_SIZE = 18;
 
 const sortOptions = [
-  { label: "Sort by...", value: null },
+  { label: "Sort by…", value: null },
   { label: "Name (A–Z)", value: "name" },
   { label: "Highest Rating", value: "rating" },
 ];
@@ -99,14 +99,15 @@ export function SearchForm() {
             <FieldLabel htmlFor="query">Search by Name or Address</FieldLabel>
             <InputGroup>
               <InputGroupAddon>
-                <Search />
+                <Search aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
                 id="query"
                 name="query"
                 type="search"
+                autoComplete="off"
                 enterKeyHint="search"
-                placeholder="Search universities, cities, or countries..."
+                placeholder="Search universities, cities, or countries…"
                 value={query || ""}
                 onChange={handleSearch}
               />
@@ -123,7 +124,7 @@ export function SearchForm() {
               onValueChange={handleSort}
             >
               <SelectTrigger id="sortBy" className="w-full">
-                <SelectValue placeholder="Sort by..." />
+                <SelectValue placeholder="Sort by…" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -151,7 +152,7 @@ export function SearchForm() {
             {isSubmitting ? (
               <>
                 <Spinner data-icon="inline-start" />
-                Searching...
+                Searching…
               </>
             ) : (
               "Search"

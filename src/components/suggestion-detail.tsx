@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
   Edit,
-  Trash,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmDeleteButton } from "@/components/ui/confirm-delete-button";
 import {
   Empty,
   EmptyContent,
@@ -55,6 +55,7 @@ export function SuggestionDetail({
     useSuggestion(postId);
   const [isVoting, setIsVoting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const router = useRouter();
   const { user } = useKindeBrowserClient();
 
@@ -65,20 +66,24 @@ export function SuggestionDetail({
     if (!displaySuggestion) return;
 
     setIsVoting(true);
+    setActionError(null);
 
     const formData = new FormData();
     formData.append("postId", displaySuggestion.postId.toString());
     formData.append("isUpvote", isUpvote.toString());
 
-    await voteSuggestion(formData);
+    const result = await voteSuggestion(formData);
+    if (result?.error) {
+      setActionError(result.error);
+    }
     setIsVoting(false);
   };
 
   const handleDelete = async () => {
     if (!displaySuggestion) return;
-    if (!confirm("Are you sure you want to delete this suggestion?")) return;
 
     setIsDeleting(true);
+    setActionError(null);
 
     const formData = new FormData();
     formData.append("postId", displaySuggestion.postId.toString());
@@ -88,7 +93,7 @@ export function SuggestionDetail({
       router.push("/account/suggest");
     } else {
       setIsDeleting(false);
-      alert(result.error || "Failed to delete suggestion");
+      setActionError(result.error || "Failed to delete suggestion");
     }
   };
 
@@ -111,8 +116,8 @@ export function SuggestionDetail({
 
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertCircle />
+      <Alert variant="destructive" aria-live="polite">
+        <AlertCircle aria-hidden="true" />
         <AlertTitle>Error loading suggestion</AlertTitle>
         <AlertDescription>{error}</AlertDescription>
       </Alert>
@@ -133,7 +138,7 @@ export function SuggestionDetail({
             render={<Link href="/account/suggest" />}
             nativeButton={false}
           >
-            <ArrowLeft data-icon="inline-start" />
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
             Back to Suggestions
           </Button>
         </EmptyContent>
@@ -156,17 +161,24 @@ export function SuggestionDetail({
           render={<Link href="/account/suggest" />}
           nativeButton={false}
         >
-          <ArrowLeft data-icon="inline-start" />
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           Back to Suggestions
         </Button>
       </div>
+
+      {actionError && (
+        <Alert variant="destructive" aria-live="polite">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
 
       <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <CardTitle
               dir="auto"
-              className="min-w-0 flex-1 text-2xl leading-snug wrap-anywhere"
+              className="min-w-0 flex-1 text-balance text-2xl leading-snug wrap-anywhere"
             >
               {displaySuggestion.title}
             </CardTitle>
@@ -176,24 +188,20 @@ export function SuggestionDetail({
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Edit suggestion"
-                  onClick={() =>
-                    router.push(
-                      `/account/suggest/${displaySuggestion.postId}/edit`,
-                    )
+                  render={
+                    <Link
+                      href={`/account/suggest/${displaySuggestion.postId}/edit`}
+                    />
                   }
+                  nativeButton={false}
                 >
-                  <Edit />
+                  <Edit aria-hidden="true" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Delete suggestion"
-                  onClick={handleDelete}
+                <ConfirmDeleteButton
+                  label="Delete suggestion"
+                  onConfirm={handleDelete}
                   disabled={isDeleting}
-                  className="text-destructive hover:text-destructive"
-                >
-                  <Trash />
-                </Button>
+                />
               </div>
             )}
           </div>
@@ -208,7 +216,7 @@ export function SuggestionDetail({
         <CardContent>
           <p
             dir="auto"
-            className="whitespace-pre-wrap text-sm leading-relaxed text-foreground wrap-anywhere"
+            className="whitespace-pre-wrap text-pretty text-sm leading-relaxed text-foreground wrap-anywhere"
           >
             {displaySuggestion.content}
           </p>
@@ -225,7 +233,7 @@ export function SuggestionDetail({
                 disabled={isVoting}
                 className="text-muted-foreground hover:text-success"
               >
-                <ChevronUp />
+                <ChevronUp aria-hidden="true" />
               </Button>
               <span
                 title={formatCount(votes)}
@@ -248,7 +256,7 @@ export function SuggestionDetail({
                 disabled={isVoting}
                 className="text-muted-foreground hover:text-destructive"
               >
-                <ChevronDown />
+                <ChevronDown aria-hidden="true" />
               </Button>
             </div>
 
