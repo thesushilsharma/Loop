@@ -133,6 +133,13 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "oklch-skill": {
+      "commit": "50eae510b2f7dfd112d549a6159ba3bfbb038c37",
+      "computedHash": "b182e7e02a3411268cdd8fb9cea6839062c6673ef6ec1adcdd3e5e66554a63ef",
+      "skillPath": "skills/oklch-skill/SKILL.md",
+      "source": "jakubkrehel/oklch-skill",
+      "sourceType": "github"
+    },
     "pick-ui-library": {
       "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
       "computedHash": "0a8455e38f928577808b33948c7a404bd8c6335ca4f9e2702bd37772f8d6129c",

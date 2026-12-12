@@ -33,19 +33,10 @@ const Meter = React.forwardRef<HTMLDivElement, MeterProps>(
     // Calculate rotation angle (from -90 to 90 degrees)
     const rotationAngle = -90 + normalizedValue * 180;
 
-    // Determine color based on value
-    const _getColor = () => {
-      if (normalizedValue < 0.3) return "bg-red-500"; // Red zone
-      if (normalizedValue < 0.4) return "bg-orange-500"; // Orange zone
-      if (normalizedValue < 0.6) return "bg-yellow-500"; // Yellow zone
-      if (normalizedValue < 0.8) return "bg-green-500"; // Green zone
-      return "bg-blue-500"; // Blue zone
-    };
-
     // Determine emoji based on value
     const getEmoji = () => {
-      if (normalizedValue < 0.3) return "💀"; // Skull for red zone
-      if (normalizedValue >= 0.8) return "🔥"; // Fire for blue zone
+      if (normalizedValue < 0.3) return "💀";
+      if (normalizedValue >= 0.8) return "🔥";
       return "";
     };
 
@@ -84,37 +75,33 @@ const Meter = React.forwardRef<HTMLDivElement, MeterProps>(
         {/* Gauge Background */}
         <div
           className={cn(
-            "relative overflow-hidden rounded-t-full bg-gray-200",
+            "relative overflow-hidden rounded-t-full bg-muted",
             sizeClasses[size].gauge,
           )}
         >
-          {/* Red Zone */}
-          <div className="absolute bottom-0 left-0 h-full w-[20%] bg-red-500 rounded-tl-full" />
-          {/* Orange Zone */}
-          <div className="absolute bottom-0 left-[20%] h-full w-[10%] bg-orange-500" />
-          {/* Yellow Zone */}
-          <div className="absolute bottom-0 left-[30%] h-full w-[20%] bg-yellow-500" />
-          {/* Green Zone */}
-          <div className="absolute bottom-0 left-[50%] h-full w-[30%] bg-green-500" />
-          {/* Blue Zone */}
-          <div className="absolute bottom-0 left-[80%] h-full w-[20%] bg-blue-500 rounded-tr-full" />
+          {/* Negative Zone */}
+          <div className="absolute bottom-0 left-0 h-full w-[25%] rounded-tl-full bg-destructive" />
+          {/* Cautious Zone */}
+          <div className="absolute bottom-0 left-[25%] h-full w-[25%] bg-warning" />
+          {/* Positive Zone */}
+          <div className="absolute bottom-0 left-[50%] h-full w-[30%] bg-success" />
+          {/* Strong Positive Zone */}
+          <div className="absolute bottom-0 left-[80%] h-full w-[20%] rounded-tr-full bg-primary" />
 
           {/* Indicator */}
           <div
             className={cn(
-              "absolute bottom-0 left-1/2 origin-bottom -translate-x-1/2",
+              "absolute bottom-0 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-card shadow-xs transition-transform duration-300 ease-out",
               sizeClasses[size].indicator,
               indicatorClassName,
             )}
             style={{
               transform: `translateX(-50%) rotate(${rotationAngle}deg)`,
-              backgroundColor: "#f5f5f5",
-              boxShadow: "0 0 4px rgba(0, 0, 0, 0.3)",
             }}
           />
 
           {/* Indicator Pivot */}
-          <div className="absolute bottom-0 left-1/2 h-3 w-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-gray-800" />
+          <div className="absolute bottom-0 left-1/2 size-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-foreground" />
         </div>
 
         {/* Labels */}
@@ -124,15 +111,16 @@ const Meter = React.forwardRef<HTMLDivElement, MeterProps>(
             labelClassName,
           )}
         >
-          <span className="text-red-500 font-medium">Bad</span>
-          <span className="text-green-500 font-medium">WOW</span>
+          <span className="font-medium text-destructive">Low</span>
+          <span className="font-medium text-success">High</span>
         </div>
 
         {/* Emoji Display */}
         {showEmoji && getEmoji() && (
           <div
+            aria-hidden="true"
             className={cn(
-              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+              "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
               sizeClasses[size].emoji,
             )}
           >
