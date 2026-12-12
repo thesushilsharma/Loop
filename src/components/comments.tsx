@@ -33,7 +33,13 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { UniComment, UniReply } from "@/lib/types/comments";
-import { cn } from "@/lib/utils";
+import {
+  cn,
+  formatCount,
+  formatCountLabel,
+  formatSafeDate,
+  getInitials,
+} from "@/lib/utils";
 import { getUniversityComments } from "@/server/dbComments";
 
 type FormActionResponse = {
@@ -113,6 +119,7 @@ export function CommentsSection({ universityId }: { universityId: number }) {
             <Input
               name="content"
               enterKeyHint="send"
+              maxLength={1000}
               placeholder="Share your thoughts..."
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
@@ -218,37 +225,41 @@ function CommentItem({
       )}
     >
       <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <Avatar>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <Avatar className="shrink-0">
               <AvatarImage
                 src={`https://i.pravatar.cc/150?u=${comment.userId}`}
                 alt={comment.userId || "User avatar"}
               />
               <AvatarFallback>
-                {comment.userId?.charAt(0)?.toUpperCase() || "U"}
+                {getInitials(undefined, undefined, comment.userId)}
               </AvatarFallback>
             </Avatar>
-            <div className="flex flex-col">
-              <p className="text-sm font-medium">{comment.userId}</p>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p dir="auto" className="text-sm font-medium wrap-anywhere">
+                {comment.userId}
+              </p>
               <p className="text-xs text-muted-foreground">
-                {new Date(comment.createdAt || "").toLocaleDateString()}
+                {formatSafeDate(comment.createdAt)}
               </p>
             </div>
           </div>
-          <Badge variant="outline">
-            {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
+          <Badge variant="outline" className="shrink-0 tabular-nums">
+            {formatCountLabel(totalVotes, "vote", "votes", true)}
           </Badge>
         </div>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
-        <p className="text-sm leading-relaxed">{comment.content}</p>
+        <p dir="auto" className="text-sm leading-relaxed wrap-anywhere">
+          {comment.content}
+        </p>
         <Meter value={sentimentScore} size="sm" />
       </CardContent>
 
       <CardFooter className="flex flex-col items-start gap-4">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <form action={voteAction}>
             <input type="hidden" name="commentId" value={comment.commentId} />
             <input type="hidden" name="isUpvote" value="true" />
@@ -256,10 +267,10 @@ function CommentItem({
               variant="outline"
               size="sm"
               type="submit"
-              className="text-success"
+              className="text-success tabular-nums"
             >
               <ThumbsUp data-icon="inline-start" />
-              {comment.upvotes || 0}
+              {formatCount(comment.upvotes || 0, true)}
             </Button>
           </form>
 
@@ -270,10 +281,10 @@ function CommentItem({
               variant="outline"
               size="sm"
               type="submit"
-              className="text-destructive"
+              className="text-destructive tabular-nums"
             >
               <ThumbsDown data-icon="inline-start" />
-              {comment.downvotes || 0}
+              {formatCount(comment.downvotes || 0, true)}
             </Button>
           </form>
         </div>
@@ -285,18 +296,23 @@ function CommentItem({
             <div className="flex flex-col gap-3 border-l-2 pl-4">
               {comment.replies.map((reply: UniReply) => (
                 <div key={reply.replyId} className="flex items-start gap-3">
-                  <Avatar className="size-6">
+                  <Avatar className="size-6 shrink-0">
                     <AvatarImage
                       src={`https://i.pravatar.cc/150?u=${reply.userId}`}
                       alt={reply.userId || "User avatar"}
                     />
                     <AvatarFallback>
-                      {reply.userId?.charAt(0)?.toUpperCase() || "U"}
+                      {getInitials(undefined, undefined, reply.userId)}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex flex-col gap-0.5">
-                    <p className="text-xs font-medium">{reply.userId}</p>
-                    <p className="text-sm text-muted-foreground">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <p dir="auto" className="text-xs font-medium wrap-anywhere">
+                      {reply.userId}
+                    </p>
+                    <p
+                      dir="auto"
+                      className="text-sm text-muted-foreground wrap-anywhere"
+                    >
                       {reply.content}
                     </p>
                   </div>

@@ -44,7 +44,11 @@ import { Textarea } from "@/components/ui/textarea";
 
 const reviewSchema = z.object({
   rating: z.number().min(1, "Please select a rating").max(5),
-  content: z.string().trim().min(1, "Review content cannot be empty"),
+  content: z
+    .string()
+    .trim()
+    .min(1, "Review content cannot be empty")
+    .max(2000, "Review must be 2000 characters or less"),
 });
 
 type ReviewFormValues = z.infer<typeof reviewSchema>;
@@ -193,6 +197,7 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                 id="review-content"
                 {...register("content")}
                 rows={4}
+                maxLength={2000}
                 placeholder="Share your experience..."
                 disabled={isPending}
                 aria-invalid={!!errors.content}

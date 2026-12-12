@@ -1,7 +1,6 @@
 "use client";
 
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
-import { formatDistanceToNow } from "date-fns";
 import {
   AlertCircle,
   ArrowLeft,
@@ -35,7 +34,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuggestion } from "@/hooks/useSuggestions";
 import type { SuggestionPost } from "@/lib/types/suggestions";
-import { cn } from "@/lib/utils";
+import {
+  cn,
+  formatCount,
+  formatCountLabel,
+  formatSafeDate,
+  formatSafeRelativeTime,
+} from "@/lib/utils";
 
 interface SuggestionDetailProps {
   postId: number;
@@ -137,6 +142,10 @@ export function SuggestionDetail({
   }
 
   const votes = displaySuggestion.totalVotes || 0;
+  const authorDisplay =
+    displaySuggestion.user?.name?.trim() ||
+    displaySuggestion.user?.emailId?.trim() ||
+    "Anonymous";
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-8">
@@ -155,11 +164,14 @@ export function SuggestionDetail({
       <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
-            <CardTitle className="text-2xl">
+            <CardTitle
+              dir="auto"
+              className="min-w-0 flex-1 text-2xl leading-snug wrap-anywhere"
+            >
               {displaySuggestion.title}
             </CardTitle>
             {isAuthor && (
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -185,25 +197,24 @@ export function SuggestionDetail({
               </div>
             )}
           </div>
-          <CardDescription>
-            Posted by{" "}
-            {displaySuggestion.user?.name ||
-              displaySuggestion.user?.emailId ||
-              "Anonymous"}{" "}
-            •{" "}
-            {formatDistanceToNow(new Date(displaySuggestion.createdAt), {
-              addSuffix: true,
-            })}
+          <CardDescription dir="auto" className="min-w-0 wrap-anywhere">
+            Posted by {authorDisplay} •{" "}
+            <span title={formatSafeDate(displaySuggestion.createdAt)}>
+              {formatSafeRelativeTime(displaySuggestion.createdAt)}
+            </span>
           </CardDescription>
         </CardHeader>
 
         <CardContent>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+          <p
+            dir="auto"
+            className="whitespace-pre-wrap text-sm leading-relaxed text-foreground wrap-anywhere"
+          >
             {displaySuggestion.content}
           </p>
         </CardContent>
 
-        <CardFooter className="justify-between gap-4">
+        <CardFooter className="flex-wrap justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-1">
               <Button
@@ -217,8 +228,9 @@ export function SuggestionDetail({
                 <ChevronUp />
               </Button>
               <span
+                title={formatCount(votes)}
                 className={cn(
-                  "min-w-6 text-center text-sm font-medium",
+                  "min-w-6 text-center text-sm font-medium tabular-nums",
                   votes > 0
                     ? "text-success"
                     : votes < 0
@@ -226,7 +238,7 @@ export function SuggestionDetail({
                       : "text-foreground",
                 )}
               >
-                {votes}
+                {formatCount(votes, true)}
               </span>
               <Button
                 variant="ghost"
@@ -240,19 +252,24 @@ export function SuggestionDetail({
               </Button>
             </div>
 
-            <div className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {displaySuggestion.upvotes || 0}
-              </span>{" "}
-              upvotes •{" "}
-              <span className="font-medium text-foreground">
-                {displaySuggestion.downvotes || 0}
-              </span>{" "}
-              downvotes
+            <div className="text-sm text-muted-foreground tabular-nums">
+              {formatCountLabel(
+                displaySuggestion.upvotes || 0,
+                "upvote",
+                "upvotes",
+                true,
+              )}{" "}
+              •{" "}
+              {formatCountLabel(
+                displaySuggestion.downvotes || 0,
+                "downvote",
+                "downvotes",
+                true,
+              )}
             </div>
           </div>
 
-          <Badge variant="outline">
+          <Badge variant="outline" className="shrink-0">
             {displaySuggestion.universityId ? "University" : "General"}
           </Badge>
         </CardFooter>

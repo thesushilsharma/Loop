@@ -61,6 +61,7 @@ export function PostForm({ universityId }: { universityId: string }) {
               <Input
                 id="discussion-title"
                 name="title"
+                maxLength={200}
                 placeholder="Discussion title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -75,6 +76,7 @@ export function PostForm({ universityId }: { universityId: string }) {
                 id="discussion-content"
                 name="content"
                 rows={3}
+                maxLength={2000}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="What's on your mind?"

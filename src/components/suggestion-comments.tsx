@@ -1,10 +1,11 @@
 "use client";
 
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
-import { formatDistanceToNow } from "date-fns";
 import {
   AlertCircle,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Edit,
   MessageSquare,
@@ -32,7 +33,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useSuggestionComments } from "@/hooks/useSuggestionComments";
-import { cn } from "@/lib/utils";
+import {
+  cn,
+  formatCount,
+  formatSafeDate,
+  formatSafeRelativeTime,
+} from "@/lib/utils";
+
+const PAGE_SIZE = 20;
+const MAX_COMMENT_LENGTH = 1000;
 
 interface SuggestionCommentsProps {
   postId: number;
@@ -53,6 +62,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
   const [editContent, setEditContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const { user } = useKindeBrowserClient();
 
@@ -139,6 +149,12 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
     }
   };
 
+  const totalComments = comments.length;
+  const totalPages = Math.max(1, Math.ceil(totalComments / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const visibleComments = comments.slice(startIdx, startIdx + PAGE_SIZE);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
@@ -157,6 +173,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                 onChange={(e) => setNewComment(e.target.value)}
                 placeholder="Add a comment..."
                 rows={3}
+                maxLength={MAX_COMMENT_LENGTH}
                 disabled={submitting}
               />
             </Field>
@@ -168,7 +185,7 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
               </Alert>
             )}
 
-            <div>
+            <div className="flex items-center justify-between gap-4">
               <Button type="submit" disabled={submitting || !newComment.trim()}>
                 {submitting ? (
                   <>
@@ -179,6 +196,9 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
                   "Post Comment"
                 )}
               </Button>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {newComment.length}/{MAX_COMMENT_LENGTH}
+              </span>
             </div>
           </FieldGroup>
         </form>
@@ -217,126 +237,179 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
             </EmptyHeader>
           </Empty>
         ) : (
-          comments.map((comment) => {
-            const isAuthor = user?.id === comment.authId;
-            const isEditing = editingId === comment.commentId;
+          <>
+            {visibleComments.map((comment) => {
+              const isAuthor = user?.id === comment.authId;
+              const isEditing = editingId === comment.commentId;
+              const authorDisplay =
+                comment.user?.name?.trim() ||
+                comment.user?.emailId?.trim() ||
+                "Anonymous";
+              const votes = comment.votes || 0;
 
-            return (
-              <Card key={comment.commentId}>
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardDescription>
-                      <span className="font-medium text-foreground">
-                        {comment.user?.name ||
-                          comment.user?.emailId ||
-                          "Anonymous"}
-                      </span>{" "}
-                      •{" "}
-                      {formatDistanceToNow(new Date(comment.createdAt), {
-                        addSuffix: true,
-                      })}
-                      {comment.updatedAt > comment.createdAt && " (edited)"}
-                    </CardDescription>
+              return (
+                <Card key={comment.commentId}>
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-2">
+                      <CardDescription
+                        dir="auto"
+                        className="min-w-0 flex-1 wrap-anywhere"
+                      >
+                        <span className="font-medium text-foreground">
+                          {authorDisplay}
+                        </span>{" "}
+                        •{" "}
+                        <span title={formatSafeDate(comment.createdAt)}>
+                          {formatSafeRelativeTime(comment.createdAt)}
+                        </span>
+                        {comment.updatedAt > comment.createdAt && " (edited)"}
+                      </CardDescription>
 
-                    {isAuthor && !isEditing && (
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Edit comment"
-                          onClick={() =>
-                            handleStartEdit(comment.commentId, comment.content)
-                          }
-                        >
-                          <Edit />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Delete comment"
-                          onClick={() => handleDeleteComment(comment.commentId)}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </CardHeader>
-
-                <CardContent>
-                  {isEditing ? (
-                    <div className="flex flex-col gap-2">
-                      <Textarea
-                        value={editContent}
-                        onChange={(e) => setEditContent(e.target.value)}
-                        rows={3}
-                        disabled={submitting}
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          onClick={() => handleSubmitEdit(comment.commentId)}
-                          disabled={submitting || !editContent.trim()}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={handleCancelEdit}
-                          disabled={submitting}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="whitespace-pre-wrap text-sm text-foreground">
-                      {comment.content}
-                    </p>
-                  )}
-                </CardContent>
-
-                <CardFooter>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Upvote comment"
-                      onClick={() => handleVoteComment(comment.commentId, true)}
-                      className="text-muted-foreground hover:text-success"
-                    >
-                      <ChevronUp />
-                    </Button>
-                    <span
-                      className={cn(
-                        "min-w-6 text-center text-sm font-medium",
-                        comment.votes > 0
-                          ? "text-success"
-                          : comment.votes < 0
-                            ? "text-destructive"
-                            : "text-foreground",
+                      {isAuthor && !isEditing && (
+                        <div className="flex shrink-0 gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Edit comment"
+                            onClick={() =>
+                              handleStartEdit(
+                                comment.commentId,
+                                comment.content,
+                              )
+                            }
+                          >
+                            <Edit />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Delete comment"
+                            onClick={() =>
+                              handleDeleteComment(comment.commentId)
+                            }
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash />
+                          </Button>
+                        </div>
                       )}
-                    >
-                      {comment.votes || 0}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Downvote comment"
-                      onClick={() =>
-                        handleVoteComment(comment.commentId, false)
-                      }
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <ChevronDown />
-                    </Button>
-                  </div>
-                </CardFooter>
-              </Card>
-            );
-          })
+                    </div>
+                  </CardHeader>
+
+                  <CardContent>
+                    {isEditing ? (
+                      <div className="flex flex-col gap-2">
+                        <Textarea
+                          value={editContent}
+                          onChange={(e) => setEditContent(e.target.value)}
+                          rows={3}
+                          maxLength={MAX_COMMENT_LENGTH}
+                          disabled={submitting}
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => handleSubmitEdit(comment.commentId)}
+                            disabled={submitting || !editContent.trim()}
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleCancelEdit}
+                            disabled={submitting}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p
+                        dir="auto"
+                        className="whitespace-pre-wrap text-sm text-foreground wrap-anywhere"
+                      >
+                        {comment.content}
+                      </p>
+                    )}
+                  </CardContent>
+
+                  <CardFooter>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Upvote comment"
+                        onClick={() =>
+                          handleVoteComment(comment.commentId, true)
+                        }
+                        className="text-muted-foreground hover:text-success"
+                      >
+                        <ChevronUp />
+                      </Button>
+                      <span
+                        title={formatCount(votes)}
+                        className={cn(
+                          "min-w-6 text-center text-sm font-medium tabular-nums",
+                          votes > 0
+                            ? "text-success"
+                            : votes < 0
+                              ? "text-destructive"
+                              : "text-foreground",
+                        )}
+                      >
+                        {formatCount(votes, true)}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Downvote comment"
+                        onClick={() =>
+                          handleVoteComment(comment.commentId, false)
+                        }
+                        className="text-muted-foreground hover:text-destructive"
+                      >
+                        <ChevronDown />
+                      </Button>
+                    </div>
+                  </CardFooter>
+                </Card>
+              );
+            })}
+
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  Showing {formatCount(startIdx + 1)}–
+                  {formatCount(Math.min(startIdx + PAGE_SIZE, totalComments))}{" "}
+                  of {formatCount(totalComments)}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                  >
+                    <ChevronLeft data-icon="inline-start" />
+                    Previous
+                  </Button>
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {safePage} / {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage >= totalPages}
+                  >
+                    Next
+                    <ChevronRight data-icon="inline-end" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

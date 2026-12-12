@@ -13,6 +13,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { StarRating } from "@/components/ui/star-rating";
 import { useReviews } from "@/hooks/useReviews";
+import { formatSafeDate } from "@/lib/utils";
 import { ReviewForm } from "./review-form";
 
 export function UniReviews({ universityId }: { universityId: string }) {
@@ -68,21 +69,25 @@ export function UniReviews({ universityId }: { universityId: string }) {
             <Card key={review.id}>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <StarRating rating={review.rating} />
-                    <span className="text-sm font-medium text-foreground">
+                    <span
+                      dir="auto"
+                      className="min-w-0 text-sm font-medium text-foreground wrap-anywhere"
+                    >
                       {review.users.email.split("@")[0]}
                     </span>
                   </div>
-                  <span className="text-xs text-muted-foreground">
-                    {review.created_at
-                      ? new Date(review.created_at).toLocaleDateString()
-                      : "Unknown date"}
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {formatSafeDate(review.created_at)}
                   </span>
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p
+                  dir="auto"
+                  className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
+                >
                   {review.content}
                 </p>
               </CardContent>

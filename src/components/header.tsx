@@ -29,6 +29,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { getInitials } from "@/lib/utils";
 import { Logo } from "./logo";
 
 const navItems = [
@@ -46,9 +47,16 @@ const Header = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const initials =
-    `${user?.given_name?.[0] ?? ""}${user?.family_name?.[0] ?? ""}`.toUpperCase() ||
-    "U";
+  const initials = getInitials(
+    user?.given_name as string | undefined,
+    user?.family_name as string | undefined,
+    user?.email as string | undefined,
+  );
+
+  const fullName = [user?.given_name, user?.family_name]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
 
   const UserAvatar = () => (
     <Avatar className="size-8">
@@ -99,14 +107,20 @@ const Header = ({
       >
         <UserAvatar />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-            <span className="truncate text-sm font-medium text-foreground">
-              {user?.given_name || "Student"} {user?.family_name || ""}
+          <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5 font-normal">
+            <span
+              title={fullName || "Student"}
+              className="truncate text-sm font-medium text-foreground"
+            >
+              {fullName || "Student"}
             </span>
             {user?.email && (
-              <span className="truncate text-xs text-muted-foreground">
+              <span
+                title={user.email}
+                className="truncate text-xs text-muted-foreground"
+              >
                 {user.email}
               </span>
             )}
@@ -208,12 +222,18 @@ const Header = ({
                     <>
                       <div className="flex items-center gap-3 px-1">
                         <UserAvatar />
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate text-sm font-medium">
-                            {user?.given_name} {user?.family_name}
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <span
+                            title={fullName || "Student"}
+                            className="truncate text-sm font-medium"
+                          >
+                            {fullName || "Student"}
                           </span>
                           {user?.email && (
-                            <span className="truncate text-xs text-muted-foreground">
+                            <span
+                              title={user.email}
+                              className="truncate text-xs text-muted-foreground"
+                            >
                               {user.email}
                             </span>
                           )}

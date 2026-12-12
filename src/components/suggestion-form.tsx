@@ -110,9 +110,13 @@ export function SuggestionForm({ universityId }: SuggestionFormProps) {
                 placeholder="Describe your suggestion in detail"
                 required
                 minLength={10}
+                maxLength={2000}
                 rows={5}
                 disabled={isPending}
               />
+              <span className="text-right text-xs text-muted-foreground tabular-nums">
+                {content.length}/2000
+              </span>
             </Field>
 
             <Button type="submit" disabled={isPending} className="w-full">

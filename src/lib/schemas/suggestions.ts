@@ -6,7 +6,10 @@ export const createSuggestionSchema = z.object({
     .string()
     .min(3, "Title must be at least 3 characters")
     .max(200, "Title must be less than 200 characters"),
-  content: z.string().min(10, "Content must be at least 10 characters"),
+  content: z
+    .string()
+    .min(10, "Content must be at least 10 characters")
+    .max(2000, "Content must be 2000 characters or less"),
   universityId: z.coerce.number().int().positive("University ID is required"),
 });
 

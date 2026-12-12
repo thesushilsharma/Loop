@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Discussions } from "@/components/uni-discussions";
 import { UniReviews } from "@/components/uni-reviews";
 import { getUniversityById } from "@/drizzle/queries/uni";
+import { formatRating } from "@/lib/utils";
 
 function UniversityDetailSkeleton() {
   return (
@@ -103,7 +104,10 @@ async function UniversityContent({
             <Badge variant="outline">{university.region}</Badge>
           )}
         </div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+        <h1
+          dir="auto"
+          className="text-3xl font-bold tracking-tight text-foreground wrap-anywhere md:text-4xl"
+        >
           {university.title}
         </h1>
       </div>
@@ -127,12 +131,19 @@ async function UniversityContent({
           {/* Overview Card */}
           <Card>
             <CardHeader>
-              <CardTitle>About {university.title}</CardTitle>
+              <CardTitle dir="auto" className="wrap-anywhere">
+                About {university.title}
+              </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-6">
-              <p className="leading-relaxed text-muted-foreground">
-                {university.description}
-              </p>
+              {university.description && (
+                <p
+                  dir="auto"
+                  className="leading-relaxed text-muted-foreground wrap-anywhere"
+                >
+                  {university.description}
+                </p>
+              )}
 
               {/* External Links */}
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -187,19 +198,24 @@ async function UniversityContent({
               {university.address && (
                 <div className="flex items-start gap-2 text-sm text-muted-foreground">
                   <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <span>{university.address}</span>
+                  <span dir="auto" className="min-w-0 wrap-anywhere">
+                    {university.address}
+                  </span>
                 </div>
               )}
 
-              <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-3">
+              <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3">
                 <div className="flex flex-col gap-1">
                   <span className="text-xs font-medium text-muted-foreground">
                     Average Rating
                   </span>
                   <StarRating rating={numericRating} />
                 </div>
-                <Badge variant="secondary" className="text-sm font-semibold">
-                  {numericRating.toFixed(1)} / 5
+                <Badge
+                  variant="secondary"
+                  className="shrink-0 text-sm font-semibold tabular-nums"
+                >
+                  {formatRating(numericRating)} / 5
                 </Badge>
               </div>
             </CardContent>

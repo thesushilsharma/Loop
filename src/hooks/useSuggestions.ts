@@ -13,9 +13,13 @@ import {
 import type { SuggestionPost } from "@/lib/types/suggestions";
 
 // Hook for managing suggestion posts
-export function useSuggestions(universityId?: number) {
+export function useSuggestions(
+  universityId?: number,
+  options?: { enabled?: boolean },
+) {
+  const enabled = options?.enabled ?? true;
   const [suggestions, setSuggestions] = useState<SuggestionPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -131,8 +135,12 @@ export function useSuggestions(universityId?: number) {
 
   // Load suggestions on mount
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     fetchSuggestions();
-  }, [fetchSuggestions]);
+  }, [enabled, fetchSuggestions]);
 
   return {
     suggestions,

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Search } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useState } from "react";
 import SearchFormSkeleton from "@/app/(pages)/account/uni/loading";
@@ -30,6 +30,9 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { UniCard } from "@/components/uni-card";
 import { useUniSearchFilterQuery } from "@/hooks/useUniSearch";
+import { formatCount } from "@/lib/utils";
+
+const PAGE_SIZE = 18;
 
 const sortOptions = [
   { label: "Sort by...", value: null },
@@ -39,6 +42,7 @@ const sortOptions = [
 
 export function SearchForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [page, setPage] = useState(1);
 
   const [query, setQuery] = useQueryState("query");
   const [sortBy, setSortBy] = useQueryState("sortBy");
@@ -55,6 +59,7 @@ export function SearchForm() {
 
     setQuery(queryValue || null);
     setSortBy(sortByValue || null);
+    setPage(1);
 
     setIsSubmitting(true);
     try {
@@ -66,11 +71,20 @@ export function SearchForm() {
 
   const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
     setQuery(event.target.value || null);
+    setPage(1);
   };
 
   const handleSort = (value: string | null) => {
     setSortBy(value || null);
+    setPage(1);
   };
+
+  const totalResults = universities?.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalResults / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const visibleUniversities =
+    universities?.slice(startIdx, startIdx + PAGE_SIZE) ?? [];
 
   return (
     <div className="flex w-full flex-col gap-8">
@@ -180,10 +194,45 @@ export function SearchForm() {
 
       {/* Uni Cards */}
       {universities && universities.length > 0 && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {universities.map((uni) => (
-            <UniCard key={uni.universityId} uni={uni} />
-          ))}
+        <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {visibleUniversities.map((uni) => (
+              <UniCard key={uni.universityId} uni={uni} />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
+              <p className="text-sm text-muted-foreground tabular-nums">
+                Showing {formatCount(startIdx + 1)}–
+                {formatCount(Math.min(startIdx + PAGE_SIZE, totalResults))} of{" "}
+                {formatCount(totalResults)}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                >
+                  <ChevronLeft data-icon="inline-start" />
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {safePage} / {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                >
+                  Next
+                  <ChevronRight data-icon="inline-end" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

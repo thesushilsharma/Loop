@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDiscussions } from "@/hooks/useDiscussions";
+import { formatCountLabel, formatSafeDate } from "@/lib/utils";
 import { PostForm } from "./post-form";
 
 export function Discussions({ universityId }: { universityId: string }) {
@@ -70,22 +71,30 @@ export function Discussions({ universityId }: { universityId: string }) {
           posts?.map((post) => (
             <Card key={post.id}>
               <CardHeader>
-                <CardTitle className="text-base">{post.title}</CardTitle>
+                <CardTitle
+                  dir="auto"
+                  className="text-base leading-snug wrap-anywhere"
+                >
+                  {post.title}
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p
+                  dir="auto"
+                  className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
+                >
                   {post.content}
                 </p>
               </CardContent>
-              <CardFooter className="justify-between text-xs text-muted-foreground">
-                <span>{post.users.email.split("@")[0]}</span>
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary">{post.vote_count} votes</Badge>
-                  <span>
-                    {post.created_at
-                      ? new Date(post.created_at).toLocaleDateString()
-                      : "Unknown date"}
-                  </span>
+              <CardFooter className="flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                <span dir="auto" className="min-w-0 wrap-anywhere">
+                  {post.users.email.split("@")[0]}
+                </span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Badge variant="secondary" className="tabular-nums">
+                    {formatCountLabel(post.vote_count, "vote", "votes", true)}
+                  </Badge>
+                  <span>{formatSafeDate(post.created_at)}</span>
                 </div>
               </CardFooter>
             </Card>

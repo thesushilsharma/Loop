@@ -1,6 +1,9 @@
+"use client";
+
 import { ArrowUpRight, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,8 +18,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StarRating } from "@/components/ui/star-rating";
 import { useReviews } from "@/hooks/useReviews";
 import type { University } from "@/lib/types";
+import { formatCountLabel, formatRating } from "@/lib/utils";
 
 export function UniCard({ uni }: { uni: University }) {
+  const [erroredUrl, setErroredUrl] = useState<string | null>(null);
+  const showImage = Boolean(uni.imageUrl && erroredUrl !== uni.imageUrl);
+
   const {
     data: reviews,
     isLoading,
@@ -25,27 +32,25 @@ export function UniCard({ uni }: { uni: University }) {
 
   const aggregateRating =
     reviews && reviews.length > 0
-      ? Number(
-          (
-            reviews.reduce((sum, review) => sum + review.rating, 0) /
-            reviews.length
-          ).toFixed(1),
-        )
+      ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
       : null;
 
   const reviewCount = reviews?.length || 0;
+  const trimmedAddress = uni.address?.trim();
+  const trimmedDescription = uni.description?.trim();
 
   return (
     <Card className="flex flex-col justify-between transition-all duration-200 hover:border-primary/40 hover:shadow-md">
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <CardHeader>
-          {uni.imageUrl ? (
+          {showImage && uni.imageUrl ? (
             <div className="relative h-44 w-full overflow-hidden rounded-lg bg-muted">
               <Image
                 src={uni.imageUrl}
                 alt={uni.title}
                 fill
                 className="object-contain p-3"
+                onError={() => setErroredUrl(uni.imageUrl)}
               />
             </div>
           ) : (
@@ -53,23 +58,35 @@ export function UniCard({ uni }: { uni: University }) {
               <span className="text-sm text-muted-foreground">No image</span>
             </div>
           )}
-          <CardTitle className="mt-2 line-clamp-1 text-lg">
+          <CardTitle
+            dir="auto"
+            title={uni.title}
+            className="mt-2 line-clamp-2 text-lg leading-snug wrap-anywhere"
+          >
             {uni.title}
           </CardTitle>
-          {uni.address && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {trimmedAddress && (
+            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               <MapPin className="size-3.5 shrink-0" />
-              <span className="truncate">{uni.address}</span>
+              <span
+                dir="auto"
+                title={trimmedAddress}
+                className="min-w-0 truncate"
+              >
+                {trimmedAddress}
+              </span>
             </div>
           )}
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-3">
-          <CardDescription className="line-clamp-3">
-            {uni.description}
-          </CardDescription>
+        <CardContent className="flex min-w-0 flex-col gap-3">
+          {trimmedDescription && (
+            <CardDescription dir="auto" className="line-clamp-3 wrap-anywhere">
+              {trimmedDescription}
+            </CardDescription>
+          )}
 
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {isLoading ? (
               <Skeleton className="h-5 w-28" />
             ) : error ? (
@@ -77,11 +94,13 @@ export function UniCard({ uni }: { uni: University }) {
                 Rating unavailable
               </span>
             ) : aggregateRating !== null ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <StarRating rating={aggregateRating} />
-                <span className="text-sm font-medium">{aggregateRating}</span>
-                <Badge variant="secondary">
-                  {reviewCount} review{reviewCount !== 1 ? "s" : ""}
+                <span className="text-sm font-medium tabular-nums">
+                  {formatRating(aggregateRating)}
+                </span>
+                <Badge variant="secondary" className="tabular-nums">
+                  {formatCountLabel(reviewCount, "review", "reviews", true)}
                 </Badge>
               </div>
             ) : (

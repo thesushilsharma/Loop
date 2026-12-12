@@ -32,11 +32,19 @@ export async function submitReview(
       };
     }
 
+    if (content.trim().length > 2000) {
+      return {
+        success: false,
+        message: "",
+        error: "Review must be 2000 characters or less",
+      };
+    }
+
     await db.insert(reviews).values({
       universityId,
       authId,
       rating,
-      content,
+      content: content.trim(),
     });
 
     revalidatePath(`/account/uni/${universityId}`);
