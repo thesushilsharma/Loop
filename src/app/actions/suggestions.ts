@@ -2,9 +2,9 @@
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { db } from "@/drizzle/db";
+import { withRlsDb } from "@/drizzle/db";
 import { posts, postVotes, users } from "@/drizzle/schema";
-import { ensureAppUser, getCurrentUser } from "@/lib/auth/session";
+import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
 import {
   createSuggestionSchema,
   deleteSuggestionSchema,
@@ -19,14 +19,12 @@ export async function createSuggestion(formData: FormData) {
     return { error: "You must be logged in to create a suggestion" };
   }
 
-  // Parse form data
   const rawData = {
     title: formData.get("title") as string,
     content: formData.get("content") as string,
     universityId: formData.get("universityId") as string,
   };
 
-  // Validate with Zod schema
   const validationResult = createSuggestionSchema.safeParse(rawData);
   if (!validationResult.success) {
     const errorMessage =
@@ -37,19 +35,19 @@ export async function createSuggestion(formData: FormData) {
   const { title, content, universityId } = validationResult.data;
 
   try {
-    await ensureAppUser(user);
+    await withRlsDb({ userId: user.id }, async (tx) => {
+      await ensureAppUserInTx(tx, user);
 
-    // Insert the new post
-    await db.insert(posts).values({
-      authId: user.id,
-      universityId,
-      title,
-      content,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      await tx.insert(posts).values({
+        authId: user.id,
+        universityId,
+        title,
+        content,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
     });
 
-    // Revalidate the suggestions page
     revalidatePath("/account/suggest");
     return { success: true };
   } catch (error) {
@@ -60,73 +58,86 @@ export async function createSuggestion(formData: FormData) {
 
 // Get all suggestion posts
 export async function getSuggestions(universityId?: number) {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return [];
+  }
+
   try {
-    const baseQuery = db
-      .select({
-        postId: posts.postId,
-        authId: posts.authId,
-        universityId: posts.universityId,
-        title: posts.title,
-        content: posts.content,
-        createdAt: posts.createdAt,
-        updatedAt: posts.updatedAt,
-        user: {
-          name: users.name,
-          emailId: users.emailId,
-        },
-      })
-      .from(posts)
-      .leftJoin(users, eq(posts.authId, users.authId));
+    return await withRlsDb({ userId: user.id }, async (tx) => {
+      const baseQuery = tx
+        .select({
+          postId: posts.postId,
+          authId: posts.authId,
+          universityId: posts.universityId,
+          title: posts.title,
+          content: posts.content,
+          isUpVote: posts.isUpVote,
+          createdAt: posts.createdAt,
+          updatedAt: posts.updatedAt,
+          user: {
+            name: users.name,
+          },
+        })
+        .from(posts)
+        .leftJoin(users, eq(posts.authId, users.authId));
 
-    // Filter by university if provided
-    const query = universityId
-      ? baseQuery.where(eq(posts.universityId, universityId))
-      : baseQuery;
+      const query = universityId
+        ? baseQuery.where(eq(posts.universityId, universityId))
+        : baseQuery;
 
-    const result = await query.orderBy(desc(posts.createdAt));
+      const result = await query.orderBy(desc(posts.createdAt));
 
-    // Get post IDs to fetch vote counts
-    const postIds = result.map((post) => post.postId);
+      const postIds = result.map((post) => post.postId);
+      if (postIds.length === 0) {
+        return [];
+      }
 
-    const upvotesResult = await db
-      .select({ postId: postVotes.postId, count: sql<number>`COUNT(*)` })
-      .from(postVotes)
-      .where(
-        and(inArray(postVotes.postId, postIds), eq(postVotes.isUpvote, true)),
-      )
-      .groupBy(postVotes.postId);
+      const [upvotesResult, downvotesResult] = await Promise.all([
+        tx
+          .select({ postId: postVotes.postId, count: sql<number>`COUNT(*)` })
+          .from(postVotes)
+          .where(
+            and(
+              inArray(postVotes.postId, postIds),
+              eq(postVotes.isUpvote, true),
+            ),
+          )
+          .groupBy(postVotes.postId),
+        tx
+          .select({ postId: postVotes.postId, count: sql<number>`COUNT(*)` })
+          .from(postVotes)
+          .where(
+            and(
+              inArray(postVotes.postId, postIds),
+              eq(postVotes.isUpvote, false),
+            ),
+          )
+          .groupBy(postVotes.postId),
+      ]);
 
-    const downvotesResult = await db
-      .select({ postId: postVotes.postId, count: sql<number>`COUNT(*)` })
-      .from(postVotes)
-      .where(
-        and(inArray(postVotes.postId, postIds), eq(postVotes.isUpvote, false)),
-      )
-      .groupBy(postVotes.postId);
+      const upvotesMap = new Map<number, number>();
+      const downvotesMap = new Map<number, number>();
 
-    const upvotesMap = new Map<number, number>();
-    const downvotesMap = new Map<number, number>();
+      for (const row of upvotesResult) {
+        upvotesMap.set(row.postId, Number(row.count) || 0);
+      }
+      for (const row of downvotesResult) {
+        downvotesMap.set(row.postId, Number(row.count) || 0);
+      }
 
-    for (const row of upvotesResult) {
-      upvotesMap.set(row.postId, Number(row.count) || 0);
-    }
-    for (const row of downvotesResult) {
-      downvotesMap.set(row.postId, Number(row.count) || 0);
-    }
-
-    // Add vote counts to posts
-    const suggestionsWithVotes = result.map((post) => {
-      const upvotes = upvotesMap.get(post.postId) || 0;
-      const downvotes = downvotesMap.get(post.postId) || 0;
-      return {
-        ...post,
-        upvotes,
-        downvotes,
-        totalVotes: upvotes - downvotes,
-      };
+      return result.map((post) => {
+        const upvotes = upvotesMap.get(post.postId) || 0;
+        const downvotes = downvotesMap.get(post.postId) || 0;
+        return {
+          ...post,
+          user: post.user?.name ? { name: post.user.name } : undefined,
+          upvotes,
+          downvotes,
+          totalVotes: upvotes - downvotes,
+        };
+      });
     });
-
-    return suggestionsWithVotes;
   } catch (error) {
     console.error("Error fetching suggestions:", error);
     return [];
@@ -135,49 +146,62 @@ export async function getSuggestions(universityId?: number) {
 
 // Get a single suggestion post by ID
 export async function getSuggestionById(postId: number) {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return null;
+  }
+
   try {
-    const result = await db
-      .select({
-        postId: posts.postId,
-        authId: posts.authId,
-        universityId: posts.universityId,
-        title: posts.title,
-        content: posts.content,
-        createdAt: posts.createdAt,
-        updatedAt: posts.updatedAt,
-        user: {
-          name: users.name,
-          emailId: users.emailId,
-        },
-      })
-      .from(posts)
-      .leftJoin(users, eq(posts.authId, users.authId))
-      .where(eq(posts.postId, postId));
+    return await withRlsDb({ userId: user.id }, async (tx) => {
+      const result = await tx
+        .select({
+          postId: posts.postId,
+          authId: posts.authId,
+          universityId: posts.universityId,
+          title: posts.title,
+          content: posts.content,
+          isUpVote: posts.isUpVote,
+          createdAt: posts.createdAt,
+          updatedAt: posts.updatedAt,
+          user: {
+            name: users.name,
+          },
+        })
+        .from(posts)
+        .leftJoin(users, eq(posts.authId, users.authId))
+        .where(eq(posts.postId, postId));
 
-    if (result.length === 0) {
-      return null;
-    }
+      if (result.length === 0) {
+        return null;
+      }
 
-    const upv = await db
-      .select({ count: sql<number>`COUNT(*)` })
-      .from(postVotes)
-      .where(and(eq(postVotes.postId, postId), eq(postVotes.isUpvote, true)));
-    const dnv = await db
-      .select({ count: sql<number>`COUNT(*)` })
-      .from(postVotes)
-      .where(and(eq(postVotes.postId, postId), eq(postVotes.isUpvote, false)));
-    const upvotes = Number(upv[0]?.count || 0);
-    const downvotes = Number(dnv[0]?.count || 0);
+      const [upv, dnv] = await Promise.all([
+        tx
+          .select({ count: sql<number>`COUNT(*)` })
+          .from(postVotes)
+          .where(
+            and(eq(postVotes.postId, postId), eq(postVotes.isUpvote, true)),
+          ),
+        tx
+          .select({ count: sql<number>`COUNT(*)` })
+          .from(postVotes)
+          .where(
+            and(eq(postVotes.postId, postId), eq(postVotes.isUpvote, false)),
+          ),
+      ]);
 
-    // Add vote counts to post
-    const suggestionWithVotes = {
-      ...result[0],
-      upvotes,
-      downvotes,
-      totalVotes: upvotes - downvotes,
-    };
+      const upvotes = Number(upv[0]?.count || 0);
+      const downvotes = Number(dnv[0]?.count || 0);
+      const row = result[0];
 
-    return suggestionWithVotes;
+      return {
+        ...row,
+        user: row.user?.name ? { name: row.user.name } : undefined,
+        upvotes,
+        downvotes,
+        totalVotes: upvotes - downvotes,
+      };
+    });
   } catch (error) {
     console.error("Error fetching suggestion:", error);
     return null;
@@ -191,7 +215,6 @@ export async function updateSuggestion(formData: FormData) {
     return { error: "You must be logged in to update a suggestion" };
   }
 
-  // Parse form data
   const rawData = {
     postId: formData.get("postId") as string,
     title: formData.get("title") as string,
@@ -199,7 +222,6 @@ export async function updateSuggestion(formData: FormData) {
     universityId: formData.get("universityId") as string,
   };
 
-  // Validate with Zod schema
   const validationResult = updateSuggestionSchema.safeParse(rawData);
   if (!validationResult.success) {
     const errorMessage =
@@ -210,30 +232,28 @@ export async function updateSuggestion(formData: FormData) {
   const { postId, title, content, universityId } = validationResult.data;
 
   try {
-    // Check if the post exists and belongs to the user
-    const post = await db
-      .select()
-      .from(posts)
-      .where(and(eq(posts.postId, postId), eq(posts.authId, user.id)));
+    const updated = await withRlsDb({ userId: user.id }, async (tx) => {
+      const updateData: Partial<typeof posts.$inferInsert> = {
+        updatedAt: new Date(),
+      };
 
-    if (post.length === 0) {
+      if (title) updateData.title = title;
+      if (content) updateData.content = content;
+      if (universityId) updateData.universityId = universityId;
+
+      return tx
+        .update(posts)
+        .set(updateData)
+        .where(and(eq(posts.postId, postId), eq(posts.authId, user.id)))
+        .returning({ postId: posts.postId });
+    });
+
+    if (updated.length === 0) {
       return {
         error: "Suggestion not found or you do not have permission to edit it",
       };
     }
 
-    // Update the post
-    const updateData: Partial<typeof posts.$inferInsert> = {
-      updatedAt: new Date(),
-    };
-
-    if (title) updateData.title = title;
-    if (content) updateData.content = content;
-    if (universityId) updateData.universityId = universityId;
-
-    await db.update(posts).set(updateData).where(eq(posts.postId, postId));
-
-    // Revalidate paths
     revalidatePath("/account/suggest");
     revalidatePath(`/account/suggest/${postId}`);
     return { success: true };
@@ -250,12 +270,10 @@ export async function deleteSuggestion(formData: FormData) {
     return { error: "You must be logged in to delete a suggestion" };
   }
 
-  // Parse form data
   const rawData = {
     postId: formData.get("postId") as string,
   };
 
-  // Validate with Zod schema
   const validationResult = deleteSuggestionSchema.safeParse(rawData);
   if (!validationResult.success) {
     const errorMessage =
@@ -266,23 +284,20 @@ export async function deleteSuggestion(formData: FormData) {
   const { postId } = validationResult.data;
 
   try {
-    // Check if the post exists and belongs to the user
-    const post = await db
-      .select()
-      .from(posts)
-      .where(and(eq(posts.postId, postId), eq(posts.authId, user.id)));
+    const deleted = await withRlsDb({ userId: user.id }, (tx) =>
+      tx
+        .delete(posts)
+        .where(and(eq(posts.postId, postId), eq(posts.authId, user.id)))
+        .returning({ postId: posts.postId }),
+    );
 
-    if (post.length === 0) {
+    if (deleted.length === 0) {
       return {
         error:
           "Suggestion not found or you do not have permission to delete it",
       };
     }
 
-    // Delete the post
-    await db.delete(posts).where(eq(posts.postId, postId));
-
-    // Revalidate paths
     revalidatePath("/account/suggest");
     return { success: true };
   } catch (error) {
@@ -298,13 +313,11 @@ export async function voteSuggestion(formData: FormData) {
     return { error: "You must be logged in to vote" };
   }
 
-  // Parse form data
   const rawData = {
     postId: formData.get("postId") as string,
     isUpvote: formData.get("isUpvote") === "true",
   };
 
-  // Validate with Zod schema
   const validationResult = voteSuggestionSchema.safeParse(rawData);
   if (!validationResult.success) {
     const errorMessage =
@@ -315,34 +328,45 @@ export async function voteSuggestion(formData: FormData) {
   const { postId, isUpvote } = validationResult.data;
 
   try {
-    await ensureAppUser(user);
+    const result = await withRlsDb({ userId: user.id }, async (tx) => {
+      await ensureAppUserInTx(tx, user);
 
-    // Check if the post exists
-    const post = await db.select().from(posts).where(eq(posts.postId, postId));
+      const post = await tx
+        .select({ postId: posts.postId })
+        .from(posts)
+        .where(eq(posts.postId, postId));
 
-    if (post.length === 0) {
-      return { error: "Suggestion not found" };
-    }
+      if (post.length === 0) {
+        return { error: "Suggestion not found" as const };
+      }
 
-    // Check if the user has already voted on this post
-    const existingVote = await db
-      .select()
-      .from(postVotes)
-      .where(and(eq(postVotes.authId, user.id), eq(postVotes.postId, postId)));
-
-    // If the user has already voted, update their vote
-    if (existingVote.length > 0) {
-      await db
-        .update(postVotes)
-        .set({ isUpvote })
+      const existingVote = await tx
+        .select({ voteId: postVotes.voteId })
+        .from(postVotes)
         .where(
           and(eq(postVotes.authId, user.id), eq(postVotes.postId, postId)),
         );
-    } else {
-      await db.insert(postVotes).values({ authId: user.id, postId, isUpvote });
+
+      if (existingVote.length > 0) {
+        await tx
+          .update(postVotes)
+          .set({ isUpvote })
+          .where(
+            and(eq(postVotes.authId, user.id), eq(postVotes.postId, postId)),
+          );
+      } else {
+        await tx
+          .insert(postVotes)
+          .values({ authId: user.id, postId, isUpvote });
+      }
+
+      return { error: null };
+    });
+
+    if (result.error) {
+      return { error: result.error };
     }
 
-    // Revalidate paths
     revalidatePath("/account/suggest");
     revalidatePath(`/account/suggest/${postId}`);
     return { success: true };

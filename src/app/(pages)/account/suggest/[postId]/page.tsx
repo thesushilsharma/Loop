@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getSuggestionById } from "@/app/actions/suggestions";
 import { SuggestionDetail } from "@/components/suggestion-detail";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCurrentUser, verifySession } from "@/lib/auth/session";
 import type { SuggestionPost } from "@/lib/types/suggestions";
 
 function parsePostId(rawPostId: string): number | null {
@@ -16,6 +17,11 @@ export async function generateMetadata({
 }: {
   params: Promise<{ postId: string }>;
 }): Promise<Metadata> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { title: "Suggestion | Loop" };
+  }
+
   const { postId: rawPostId } = await params;
   const postId = parsePostId(rawPostId);
   if (!postId) return { title: "Suggestion Not Found | Loop" };
@@ -39,6 +45,7 @@ async function SuggestionContent({
 }: {
   params: Promise<{ postId: string }>;
 }) {
+  await verifySession();
   const { postId: rawPostId } = await params;
   const postId = parsePostId(rawPostId);
   if (!postId) return notFound();
@@ -48,7 +55,7 @@ async function SuggestionContent({
 
   const suggestionWithIsUpVote = {
     ...suggestion,
-    isUpVote: false, // Default value
+    isUpVote: false,
   } as SuggestionPost;
 
   return (

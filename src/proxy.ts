@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth/server";
 
 const authMiddleware = auth.middleware({
   loginUrl: "/auth/sign-in",
-  publicRoutes: ["/", "/account/uni", "/account/suggest", "/dev/break-ui"],
+  publicRoutes: ["/", "/dev/break-ui"],
 });
 
 export function proxy(request: NextRequest) {

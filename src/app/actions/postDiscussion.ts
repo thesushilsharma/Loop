@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db } from "@/drizzle/db";
+import { withRlsDb } from "@/drizzle/db";
 import { posts } from "@/drizzle/schema";
-import { ensureAppUser, getCurrentUser } from "@/lib/auth/session";
+import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
 
 type PostFormResult = {
   success: boolean;
@@ -24,7 +24,17 @@ export async function postDiscussion(
 
   const title = formData.get("title") as string;
   const content = formData.get("content") as string;
-  const universityId = formData.get("universityId") as string;
+  const universityId = Number.parseInt(
+    formData.get("universityId") as string,
+    10,
+  );
+
+  if (!Number.isInteger(universityId) || universityId <= 0) {
+    return {
+      success: false,
+      message: "Invalid university selected.",
+    };
+  }
 
   const trimmedTitle = title?.trim();
   const trimmedContent = content?.trim();
@@ -51,13 +61,14 @@ export async function postDiscussion(
   }
 
   try {
-    await ensureAppUser(user);
-
-    await db.insert(posts).values({
-      universityId: parseInt(universityId, 10),
-      authId: user.id,
-      title: trimmedTitle,
-      content: trimmedContent,
+    await withRlsDb({ userId: user.id }, async (tx) => {
+      await ensureAppUserInTx(tx, user);
+      await tx.insert(posts).values({
+        universityId,
+        authId: user.id,
+        title: trimmedTitle,
+        content: trimmedContent,
+      });
     });
 
     revalidatePath(`/account/uni/${universityId}`);

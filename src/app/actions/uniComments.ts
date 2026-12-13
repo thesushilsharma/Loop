@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db } from "@/drizzle/db";
+import { withRlsDb } from "@/drizzle/db";
 import { uniComments, uniVotes } from "@/drizzle/schema";
 import { getCurrentUser, getLegacyNumericAuthId } from "@/lib/auth/session";
 
@@ -21,19 +21,28 @@ export async function postComment(
       return { error: "You must be signed in to post a comment" };
     }
 
-    const universityId = parseInt(formData.get("universityId") as string, 10);
+    const universityId = Number.parseInt(
+      formData.get("universityId") as string,
+      10,
+    );
     const content = formData.get("content") as string;
     const authId = getLegacyNumericAuthId(user.id);
+
+    if (!Number.isInteger(universityId) || universityId <= 0) {
+      return { error: "Invalid university selected" };
+    }
 
     if (!content || content.trim() === "") {
       return { error: "Comment cannot be empty" };
     }
 
-    await db.insert(uniComments).values({
-      universityId,
-      authId,
-      content,
-    });
+    await withRlsDb({ userId: user.id, numericUserId: authId }, (tx) =>
+      tx.insert(uniComments).values({
+        universityId,
+        authId,
+        content: content.trim(),
+      }),
+    );
 
     revalidatePath(`/account/uni/${universityId}`);
     return { success: true, message: "Comment added successfully" };
@@ -53,32 +62,53 @@ export async function postVoteComment(
       return { error: "You must be signed in to vote on comments" };
     }
 
-    const commentId = parseInt(formData.get("commentId") as string, 10);
+    const commentId = Number.parseInt(formData.get("commentId") as string, 10);
     const isUpvote = formData.get("isUpvote") === "true";
     const authId = getLegacyNumericAuthId(user.id);
 
-    // Optional: Prevent duplicate votes
-    const existingVote = await db.query.uniVotes.findFirst({
-      where: (votes, { eq, and }) =>
-        and(eq(votes.commentId, commentId), eq(votes.authId, authId)),
-    });
-
-    if (existingVote) {
-      return { error: "You have already voted on this comment." };
+    if (!Number.isInteger(commentId) || commentId <= 0) {
+      return { error: "Invalid comment" };
     }
 
-    await db.insert(uniVotes).values({
-      commentId,
-      authId,
-      isUpvote,
-    });
+    const result = await withRlsDb(
+      { userId: user.id, numericUserId: authId },
+      async (tx) => {
+        const existingVote = await tx.query.uniVotes.findFirst({
+          where: (votes, { eq, and }) =>
+            and(eq(votes.commentId, commentId), eq(votes.authId, authId)),
+        });
 
-    const comment = await db.query.uniComments.findFirst({
-      where: (comments, { eq }) => eq(comments.commentId, commentId),
-      columns: { universityId: true },
-    });
-    if (comment?.universityId) {
-      revalidatePath(`/account/uni/${comment.universityId}`);
+        if (existingVote) {
+          return {
+            error: "You have already voted on this comment." as const,
+            universityId: null,
+          };
+        }
+
+        await tx.insert(uniVotes).values({
+          commentId,
+          authId,
+          isUpvote,
+        });
+
+        const comment = await tx.query.uniComments.findFirst({
+          where: (comments, { eq }) => eq(comments.commentId, commentId),
+          columns: { universityId: true },
+        });
+
+        return {
+          error: null,
+          universityId: comment?.universityId ?? null,
+        };
+      },
+    );
+
+    if (result.error) {
+      return { error: result.error };
+    }
+
+    if (result.universityId) {
+      revalidatePath(`/account/uni/${result.universityId}`);
     }
     return { success: true, message: "Vote recorded successfully" };
   } catch (error) {

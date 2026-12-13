@@ -1,11 +1,15 @@
+import "server-only";
+
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
-import { db } from "@/drizzle/db";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { type RlsTransaction, withRlsDb } from "@/drizzle/db";
 import { users } from "@/drizzle/schema";
 import { auth } from "@/lib/auth/server";
 import type { AppUser } from "@/lib/auth/types";
 
-export async function getCurrentUser(): Promise<AppUser | null> {
+export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
   // Resolve request cookies first so signed-out visitors skip an unnecessary upstream auth call.
   const cookieStore = await cookies();
   const hasNeonAuthCookie = cookieStore
@@ -25,18 +29,45 @@ export async function getCurrentUser(): Promise<AppUser | null> {
     email: user.email,
     image: user.image,
   };
+});
+
+/**
+ * DAL session check for protected Server Components. Re-verifies auth on the
+ * server independently of Proxy checks.
+ */
+export const verifySession = cache(async (): Promise<AppUser> => {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/auth/sign-in");
+  }
+  return user;
+});
+
+/**
+ * DAL session check for Server Actions and Route Handlers. Throws Unauthorized
+ * rather than redirecting when no valid session exists.
+ */
+export async function requireAuthUser(): Promise<AppUser> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    throw new Error("Unauthorized");
+  }
+  return user;
 }
 
 /**
- * Ensures the authenticated Neon Auth user exists in `public.users` so foreign
- * keys on reviews, posts, comments, and votes resolve without constraint errors.
+ * Ensures the authenticated Neon Auth user exists in `public.users` inside the
+ * active RLS-scoped transaction so foreign keys on writes never fail.
  */
-export async function ensureAppUser(user: AppUser): Promise<void> {
+export async function ensureAppUserInTx(
+  tx: RlsTransaction,
+  user: AppUser,
+): Promise<void> {
   const displayName =
     user.name?.trim() || user.email?.split("@")[0] || "Student";
   const email = user.email?.trim() || `${user.id}@users.loop.local`;
 
-  const existingByAuthId = await db.query.users.findFirst({
+  const existingByAuthId = await tx.query.users.findFirst({
     where: (u, { eq: equals }) => equals(u.authId, user.id),
     columns: { id: true, name: true, emailId: true },
   });
@@ -46,7 +77,7 @@ export async function ensureAppUser(user: AppUser): Promise<void> {
       existingByAuthId.name !== displayName ||
       existingByAuthId.emailId !== email
     ) {
-      await db
+      await tx
         .update(users)
         .set({ name: displayName, emailId: email })
         .where(eq(users.id, existingByAuthId.id));
@@ -54,20 +85,7 @@ export async function ensureAppUser(user: AppUser): Promise<void> {
     return;
   }
 
-  const existingByEmail = await db.query.users.findFirst({
-    where: (u, { eq: equals }) => equals(u.emailId, email),
-    columns: { id: true },
-  });
-
-  if (existingByEmail) {
-    await db
-      .update(users)
-      .set({ authId: user.id, name: displayName })
-      .where(eq(users.id, existingByEmail.id));
-    return;
-  }
-
-  await db
+  await tx
     .insert(users)
     .values({
       authId: user.id,
@@ -77,9 +95,13 @@ export async function ensureAppUser(user: AppUser): Promise<void> {
     .onConflictDoNothing();
 }
 
+export async function ensureAppUser(user: AppUser): Promise<void> {
+  await withRlsDb({ userId: user.id }, (tx) => ensureAppUserInTx(tx, user));
+}
+
 /**
  * Maps string user IDs to a deterministic positive 31-bit integer for legacy
- * integer `auth_Id` columns (`uni-comments`, `uni-votes`).
+ * integer `auth_Id` columns (`uni-comments`, `uni-replies`, `uni-votes`).
  */
 export function getLegacyNumericAuthId(authId: string): number {
   let hash = 2166136261;

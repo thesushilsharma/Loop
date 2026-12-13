@@ -1,43 +1,41 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { db } from "@/drizzle/db";
-import { reviews } from "@/drizzle/schema";
+import { withRlsDb } from "@/drizzle/db";
+import { reviews, users } from "@/drizzle/schema";
+import { requireAuthUser } from "@/lib/auth/session";
 
 export async function getReviews(universityId: string) {
+  const user = await requireAuthUser();
+  const parsedUniversityId = Number.parseInt(universityId, 10);
+  if (!Number.isInteger(parsedUniversityId) || parsedUniversityId <= 0) {
+    return [];
+  }
+
   try {
-    // Query the reviews table with proper reference
-    const result = await db
-      .select()
-      .from(reviews)
-      .where(eq(reviews.universityId, parseInt(universityId, 10)));
-
-    // Join with users table to get user information
-    const reviewsWithUsers = await Promise.all(
-      result.map(async (review) => {
-        // Get user information from the database
-        const userQuery = await db.query.users.findFirst({
-          where: (users, { eq }) => eq(users.authId, review.authId),
-          columns: {
-            emailId: true,
-          },
-        });
-
-        return {
-          id: review.reviewId,
-          rating: review.rating,
-          content: review.content,
-          votes: review.votes,
-          created_at: review.createdAt,
-          updated_at: review.updatedAt,
-          users: {
-            email: userQuery?.emailId || "anonymous@user.com",
-          },
-        };
-      }),
+    const rows = await withRlsDb({ userId: user.id }, (tx) =>
+      tx
+        .select({
+          id: reviews.reviewId,
+          rating: reviews.rating,
+          content: reviews.content,
+          votes: reviews.votes,
+          created_at: reviews.createdAt,
+          updated_at: reviews.updatedAt,
+          authorName: users.name,
+        })
+        .from(reviews)
+        .leftJoin(users, eq(reviews.authId, users.authId))
+        .where(eq(reviews.universityId, parsedUniversityId)),
     );
 
-    return reviewsWithUsers;
+    return rows.map(({ authorName, ...review }) => ({
+      ...review,
+      // Expose a public author handle rather than full user email PII.
+      users: {
+        email: authorName?.trim() || "anonymous",
+      },
+    }));
   } catch (error) {
     console.error(
       `Error fetching reviews for university ${universityId}:`,

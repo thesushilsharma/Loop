@@ -1,8 +1,11 @@
 "use server";
 
 import { getAllUniversities } from "@/drizzle/queries/uni";
+import { requireAuthUser } from "@/lib/auth/session";
 
 export async function fetchUniversities(formData: FormData) {
+  await requireAuthUser();
+
   const query = (formData.get("query") as string) || "";
   const sortBy = formData.get("sortBy") || undefined;
   const universities = await getAllUniversities();

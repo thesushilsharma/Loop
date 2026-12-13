@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SuggestionForm } from "@/components/suggestion-form";
 import { SuggestionList } from "@/components/suggestion-list";
 import {
@@ -8,13 +9,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { verifySession } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Suggestions | Loop",
   description: "View and submit suggestions for Loop",
 };
 
-export default function SuggestionsPage() {
+async function SuggestionsContent() {
+  await verifySession();
+
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-1">
@@ -52,5 +57,20 @@ export default function SuggestionsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function SuggestionsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+          <Skeleton className="h-10 w-56" />
+          <Skeleton className="h-48 w-full rounded-xl" />
+        </div>
+      }
+    >
+      <SuggestionsContent />
+    </Suspense>
   );
 }

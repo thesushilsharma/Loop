@@ -1,46 +1,41 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { db } from "@/drizzle/db";
-import { posts } from "@/drizzle/schema";
+import { withRlsDb } from "@/drizzle/db";
+import { posts, users } from "@/drizzle/schema";
+import { requireAuthUser } from "@/lib/auth/session";
 
 export async function getPosts(universityId: string) {
+  const user = await requireAuthUser();
+  const parsedUniversityId = Number.parseInt(universityId, 10);
+  if (!Number.isInteger(parsedUniversityId) || parsedUniversityId <= 0) {
+    return [];
+  }
+
   try {
-    // Query the posts table with proper reference
-    const result = await db
-      .select()
-      .from(posts)
-      .where(eq(posts.universityId, parseInt(universityId, 10)));
-
-    // Join with users table to get user information
-    const postsWithUsers = await Promise.all(
-      result.map(async (post) => {
-        // Get user information from the database
-        const userQuery = await db.query.users.findFirst({
-          where: (users, { eq }) => eq(users.authId, post.authId),
-          columns: {
-            emailId: true,
-          },
-        });
-
-        // Get vote count for the post
-        const voteCount = post.isUpVote ? 1 : 0; // This is a placeholder, implement actual vote counting logic
-
-        return {
-          id: post.postId,
-          title: post.title,
-          content: post.content,
-          created_at: post.createdAt,
-          updated_at: post.updatedAt,
-          vote_count: voteCount,
-          users: {
-            email: userQuery?.emailId || "anonymous@user.com",
-          },
-        };
-      }),
+    const rows = await withRlsDb({ userId: user.id }, (tx) =>
+      tx
+        .select({
+          id: posts.postId,
+          title: posts.title,
+          content: posts.content,
+          created_at: posts.createdAt,
+          updated_at: posts.updatedAt,
+          isUpVote: posts.isUpVote,
+          authorName: users.name,
+        })
+        .from(posts)
+        .leftJoin(users, eq(posts.authId, users.authId))
+        .where(eq(posts.universityId, parsedUniversityId)),
     );
 
-    return postsWithUsers;
+    return rows.map(({ authorName, isUpVote, ...post }) => ({
+      ...post,
+      vote_count: isUpVote ? 1 : 0,
+      users: {
+        email: authorName?.trim() || "anonymous",
+      },
+    }));
   } catch (error) {
     console.error(
       `Error fetching posts for university ${universityId}:`,

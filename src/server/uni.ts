@@ -1,39 +1,29 @@
+import "server-only";
+
 import { eq } from "drizzle-orm";
-import { db } from "@/drizzle/db";
+import { withRlsDb } from "@/drizzle/db";
 import { universities } from "@/drizzle/schema";
+import { requireAuthUser } from "@/lib/auth/session";
 
 export async function getAllUniversities() {
-  try {
-    // Query the universities table
-    const result = await db.select().from(universities);
+  const user = await requireAuthUser();
 
-    // Return the list of universities
-    return result;
-  } catch (error) {
-    console.error("Error fetching universities:", error);
-    throw error; // Re-throw the error for handling at a higher level
-  }
+  return withRlsDb({ userId: user.id }, (tx) => tx.select().from(universities));
 }
 
 export async function getUniversityById(university_id: number) {
-  try {
-    console.log("uniId", university_id); // Log the university_id for debugging
+  const user = await requireAuthUser();
 
-    // Query the universities table and filter by university_id
-    const result = await db
+  if (!Number.isInteger(university_id) || university_id <= 0) {
+    return null;
+  }
+
+  const result = await withRlsDb({ userId: user.id }, (tx) =>
+    tx
       .select()
       .from(universities)
-      .where(eq(universities.universityId, university_id));
+      .where(eq(universities.universityId, university_id)),
+  );
 
-    // If no university is found, return null
-    if (result.length === 0) {
-      return null;
-    }
-
-    // Return the first matching university
-    return result[0];
-  } catch (error) {
-    console.error("Error fetching university by ID:", error);
-    throw error; // Re-throw the error for handling at a higher level
-  }
+  return result[0] ?? null;
 }

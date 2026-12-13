@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import {
   type DashboardActivityItem,
   type DashboardUniversityItem,
   DashboardView,
 } from "@/components/dashboard-view";
+import { Skeleton } from "@/components/ui/skeleton";
+import { verifySession } from "@/lib/auth/session";
 
 const recentActivity: DashboardActivityItem[] = [
   {
@@ -46,11 +49,27 @@ const universities: DashboardUniversityItem[] = [
   { name: "Yale", rating: 4.5, reviews: 720 },
 ];
 
-export default function Dashboard() {
+async function DashboardGate() {
+  await verifySession();
   return (
     <DashboardView
       recentActivity={recentActivity}
       universities={universities}
     />
+  );
+}
+
+export default function Dashboard() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      }
+    >
+      <DashboardGate />
+    </Suspense>
   );
 }

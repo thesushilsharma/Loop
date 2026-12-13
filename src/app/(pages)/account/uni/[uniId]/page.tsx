@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Discussions } from "@/components/uni-discussions";
 import { UniReviews } from "@/components/uni-reviews";
 import { getUniversityById } from "@/drizzle/queries/uni";
+import { verifySession } from "@/lib/auth/session";
 import { formatRating } from "@/lib/utils";
 
 function UniversityDetailSkeleton() {
@@ -49,6 +50,7 @@ async function UniversityContent({
 }: {
   params: Promise<{ uniId: string }>;
 }) {
+  await verifySession();
   const { uniId } = await params;
   const parsedUniId = Number(uniId);
   const university =

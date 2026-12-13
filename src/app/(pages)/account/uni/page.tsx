@@ -1,8 +1,11 @@
 import { Suspense } from "react";
 import { SearchForm } from "@/components/search-form";
+import { verifySession } from "@/lib/auth/session";
 import SearchFormSkeleton from "./loading";
 
-export default async function Universities() {
+async function UniversitiesContent() {
+  await verifySession();
+
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-1">
@@ -14,9 +17,15 @@ export default async function Universities() {
         </p>
       </div>
 
-      <Suspense fallback={<SearchFormSkeleton />}>
-        <SearchForm />
-      </Suspense>
+      <SearchForm />
     </div>
+  );
+}
+
+export default function Universities() {
+  return (
+    <Suspense fallback={<SearchFormSkeleton />}>
+      <UniversitiesContent />
+    </Suspense>
   );
 }
