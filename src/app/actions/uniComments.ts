@@ -1,9 +1,9 @@
 "use server";
 
-import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/drizzle/db";
 import { uniComments, uniVotes } from "@/drizzle/schema";
+import { getCurrentUser, getLegacyNumericAuthId } from "@/lib/auth/session";
 
 type FormActionResponse = {
   success?: boolean;
@@ -16,12 +16,14 @@ export async function postComment(
   formData: FormData,
 ): Promise<FormActionResponse> {
   try {
+    const user = await getCurrentUser();
+    if (!user?.id) {
+      return { error: "You must be signed in to post a comment" };
+    }
+
     const universityId = parseInt(formData.get("universityId") as string, 10);
     const content = formData.get("content") as string;
-    const { getUser } = getKindeServerSession();
-    const user = await getUser();
-    const parsedAuthId = Number(user?.id);
-    const authId = Number.isFinite(parsedAuthId) ? parsedAuthId : 1;
+    const authId = getLegacyNumericAuthId(user.id);
 
     if (!content || content.trim() === "") {
       return { error: "Comment cannot be empty" };
@@ -46,12 +48,14 @@ export async function postVoteComment(
   formData: FormData,
 ): Promise<FormActionResponse> {
   try {
+    const user = await getCurrentUser();
+    if (!user?.id) {
+      return { error: "You must be signed in to vote on comments" };
+    }
+
     const commentId = parseInt(formData.get("commentId") as string, 10);
     const isUpvote = formData.get("isUpvote") === "true";
-    const { getUser } = getKindeServerSession();
-    const user = await getUser();
-    const parsedAuthId = Number(user?.id);
-    const authId = Number.isFinite(parsedAuthId) ? parsedAuthId : 1;
+    const authId = getLegacyNumericAuthId(user.id);
 
     // Optional: Prevent duplicate votes
     const existingVote = await db.query.uniVotes.findFirst({

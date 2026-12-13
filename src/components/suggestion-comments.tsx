@@ -1,6 +1,5 @@
 "use client";
 
-import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import {
   AlertCircle,
   ChevronDown,
@@ -33,6 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useSuggestionComments } from "@/hooks/useSuggestionComments";
+import { authClient } from "@/lib/auth/client";
 import {
   cn,
   formatCount,
@@ -64,7 +64,8 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
-  const { user } = useKindeBrowserClient();
+  const { data: session } = authClient.useSession();
+  const user = session?.user ?? null;
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();

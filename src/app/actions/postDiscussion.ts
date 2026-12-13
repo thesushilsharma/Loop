@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/drizzle/db";
 import { posts } from "@/drizzle/schema";
+import { ensureAppUser, getCurrentUser } from "@/lib/auth/session";
 
 type PostFormResult = {
   success: boolean;
@@ -13,10 +14,17 @@ export async function postDiscussion(
   _prevState: PostFormResult | undefined,
   formData: FormData,
 ): Promise<PostFormResult> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return {
+      success: false,
+      message: "You must be signed in to post a discussion.",
+    };
+  }
+
   const title = formData.get("title") as string;
   const content = formData.get("content") as string;
   const universityId = formData.get("universityId") as string;
-  const userId = "1"; // Replace with actual user ID from session
 
   const trimmedTitle = title?.trim();
   const trimmedContent = content?.trim();
@@ -43,9 +51,11 @@ export async function postDiscussion(
   }
 
   try {
+    await ensureAppUser(user);
+
     await db.insert(posts).values({
-      universityId: parseInt(universityId, 10), // ✅ match your schema
-      authId: userId,
+      universityId: parseInt(universityId, 10),
+      authId: user.id,
       title: trimmedTitle,
       content: trimmedContent,
     });

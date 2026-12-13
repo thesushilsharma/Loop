@@ -1,13 +1,8 @@
 "use client";
 
-import type { KindeUser } from "@kinde-oss/kinde-auth-nextjs";
-import {
-  LoginLink,
-  LogoutLink,
-  RegisterLink,
-} from "@kinde-oss/kinde-auth-nextjs/components";
 import { LayoutDashboard, LogOut, Menu, School, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -29,6 +24,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { authClient } from "@/lib/auth/client";
+import {
+  type AppUser,
+  getUserDisplayName,
+  splitUserName,
+} from "@/lib/auth/types";
 import { getInitials } from "@/lib/utils";
 import { Logo } from "./logo";
 
@@ -43,26 +44,29 @@ const Header = ({
   user,
 }: {
   isAuthenticated: boolean;
-  user: KindeUser<Record<string, unknown>> | null;
+  user: AppUser | null;
 }) => {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
-  const initials = getInitials(
-    user?.given_name as string | undefined,
-    user?.family_name as string | undefined,
-    user?.email as string | undefined,
-  );
+  const { firstName, lastName } = splitUserName(user?.name);
+  const initials = getInitials(firstName, lastName, user?.email ?? undefined);
+  const fullName = getUserDisplayName(user);
 
-  const fullName = [user?.given_name, user?.family_name]
-    .filter(Boolean)
-    .join(" ")
-    .trim();
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    setIsOpen(false);
+    await authClient.signOut();
+    router.push("/");
+    router.refresh();
+  };
 
   const UserAvatar = () => (
     <Avatar className="size-8">
       <AvatarImage
-        src={user?.picture ?? undefined}
-        alt={user?.given_name ? `${user.given_name}'s avatar` : "User avatar"}
+        src={user?.image ?? undefined}
+        alt={firstName ? `${firstName}'s avatar` : "User avatar"}
         referrerPolicy="no-referrer"
       />
       <AvatarFallback>{initials}</AvatarFallback>
@@ -73,20 +77,12 @@ const Header = ({
     <>
       <Button
         variant="outline"
-        render={(props) => (
-          <LoginLink {...props} postLoginRedirectURL="/account/dashboard">
-            Sign in
-          </LoginLink>
-        )}
+        render={<Link href="/auth/sign-in">Sign in</Link>}
         nativeButton={false}
         className={fullWidth ? "w-full" : undefined}
       />
       <Button
-        render={(props) => (
-          <RegisterLink {...props} postLoginRedirectURL="/account/dashboard">
-            Join Community
-          </RegisterLink>
-        )}
+        render={<Link href="/auth/sign-up">Join Community</Link>}
         nativeButton={false}
         className={fullWidth ? "w-full" : undefined}
       />
@@ -141,13 +137,12 @@ const Header = ({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
-            render={(props) => (
-              <LogoutLink {...props}>
-                <LogOut aria-hidden="true" />
-                Log Out
-              </LogoutLink>
-            )}
-          />
+            disabled={isSigningOut}
+            onClick={handleSignOut}
+          >
+            <LogOut aria-hidden="true" />
+            {isSigningOut ? "Signing out…" : "Log Out"}
+          </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -240,13 +235,14 @@ const Header = ({
                         </div>
                       </div>
                       <Button
+                        type="button"
                         variant="outline"
-                        render={(props) => (
-                          <LogoutLink {...props}>Log Out</LogoutLink>
-                        )}
-                        nativeButton={false}
+                        disabled={isSigningOut}
+                        onClick={handleSignOut}
                         className="w-full"
-                      />
+                      >
+                        {isSigningOut ? "Signing out…" : "Log Out"}
+                      </Button>
                     </>
                   ) : (
                     <AuthButtons fullWidth />

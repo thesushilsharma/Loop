@@ -1,6 +1,5 @@
 "use client";
 
-import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import {
   AlertCircle,
   ArrowLeft,
@@ -33,6 +32,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuggestion } from "@/hooks/useSuggestions";
+import { authClient } from "@/lib/auth/client";
 import type { SuggestionPost } from "@/lib/types/suggestions";
 import {
   cn,
@@ -57,7 +57,8 @@ export function SuggestionDetail({
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const router = useRouter();
-  const { user } = useKindeBrowserClient();
+  const { data: session } = authClient.useSession();
+  const user = session?.user ?? null;
 
   const displaySuggestion = initialSuggestion || suggestion;
   const isAuthor = user?.id === displaySuggestion?.authId;

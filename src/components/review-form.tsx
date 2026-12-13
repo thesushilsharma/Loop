@@ -1,10 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
-import { LoginLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useEffect, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -41,6 +40,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { authClient } from "@/lib/auth/client";
 
 const reviewSchema = z.object({
   rating: z.number().min(1, "Please select a rating").max(5),
@@ -69,7 +69,8 @@ const ratingOptions = [
 ];
 
 export function ReviewForm({ universityId }: { universityId: string }) {
-  const { user } = useKindeBrowserClient();
+  const { data: session } = authClient.useSession();
+  const user = session?.user ?? null;
   const queryClient = useQueryClient();
   const [isTransitionPending, startTransition] = useTransition();
 
@@ -108,7 +109,6 @@ export function ReviewForm({ universityId }: { universityId: string }) {
 
     const formData = new FormData();
     formData.append("universityId", universityId);
-    formData.append("authId", user.id);
     formData.append("rating", data.rating.toString());
     formData.append("content", data.content);
 
@@ -128,7 +128,7 @@ export function ReviewForm({ universityId }: { universityId: string }) {
         </EmptyHeader>
         <EmptyContent>
           <Button
-            render={(props) => <LoginLink {...props}>Sign In</LoginLink>}
+            render={<Link href="/auth/sign-in">Sign In</Link>}
             nativeButton={false}
           />
         </EmptyContent>

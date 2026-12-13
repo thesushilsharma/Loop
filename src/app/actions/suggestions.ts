@@ -1,10 +1,10 @@
 "use server";
 
-import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/drizzle/db";
 import { posts, postVotes, users } from "@/drizzle/schema";
+import { ensureAppUser, getCurrentUser } from "@/lib/auth/session";
 import {
   createSuggestionSchema,
   deleteSuggestionSchema,
@@ -14,8 +14,7 @@ import {
 
 // Create a new suggestion post
 export async function createSuggestion(formData: FormData) {
-  const { getUser } = getKindeServerSession();
-  const user = await getUser();
+  const user = await getCurrentUser();
   if (!user?.id) {
     return { error: "You must be logged in to create a suggestion" };
   }
@@ -38,6 +37,8 @@ export async function createSuggestion(formData: FormData) {
   const { title, content, universityId } = validationResult.data;
 
   try {
+    await ensureAppUser(user);
+
     // Insert the new post
     await db.insert(posts).values({
       authId: user.id,
@@ -185,8 +186,7 @@ export async function getSuggestionById(postId: number) {
 
 // Update a suggestion post
 export async function updateSuggestion(formData: FormData) {
-  const { getUser } = getKindeServerSession();
-  const user = await getUser();
+  const user = await getCurrentUser();
   if (!user?.id) {
     return { error: "You must be logged in to update a suggestion" };
   }
@@ -245,8 +245,7 @@ export async function updateSuggestion(formData: FormData) {
 
 // Delete a suggestion post
 export async function deleteSuggestion(formData: FormData) {
-  const { getUser } = getKindeServerSession();
-  const user = await getUser();
+  const user = await getCurrentUser();
   if (!user?.id) {
     return { error: "You must be logged in to delete a suggestion" };
   }
@@ -294,8 +293,7 @@ export async function deleteSuggestion(formData: FormData) {
 
 // Vote on a suggestion post
 export async function voteSuggestion(formData: FormData) {
-  const { getUser } = getKindeServerSession();
-  const user = await getUser();
+  const user = await getCurrentUser();
   if (!user?.id) {
     return { error: "You must be logged in to vote" };
   }
@@ -317,6 +315,8 @@ export async function voteSuggestion(formData: FormData) {
   const { postId, isUpvote } = validationResult.data;
 
   try {
+    await ensureAppUser(user);
+
     // Check if the post exists
     const post = await db.select().from(posts).where(eq(posts.postId, postId));
 

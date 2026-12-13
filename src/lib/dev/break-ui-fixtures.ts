@@ -1,8 +1,8 @@
-import type { KindeUser } from "@kinde-oss/kinde-auth-nextjs";
 import type {
   DashboardActivityItem,
   DashboardUniversityItem,
 } from "@/components/dashboard-view";
+import type { AppUser } from "@/lib/auth/types";
 import type { University } from "@/lib/types";
 import type { SuggestionPost } from "@/lib/types/suggestions";
 
@@ -19,7 +19,7 @@ export interface BreakUiReviewItem {
 }
 
 export interface BreakUiDataset {
-  user: KindeUser<Record<string, unknown>> | null;
+  user: AppUser | null;
   isAuthenticated: boolean;
   recentActivity: DashboardActivityItem[];
   trendingUniversities: DashboardUniversityItem[];
@@ -34,10 +34,9 @@ const demoDataset: BreakUiDataset = {
   isAuthenticated: true,
   user: {
     id: "user_demo_1",
-    given_name: "Jane",
-    family_name: "Doe",
+    name: "Jane Doe",
     email: "jane@example.com",
-    picture: null,
+    image: null,
   },
   recentActivity: [
     {
@@ -163,10 +162,9 @@ const worstDataset: BreakUiDataset = {
   isAuthenticated: true,
   user: {
     id: "user_worst_1",
-    given_name: "Aleksandra Wiśniewska-Kowalczyk",
-    family_name: "Christopher Alexander Montgomery III",
+    name: "Aleksandra Wiśniewska-Kowalczyk Christopher Alexander Montgomery III",
     email: "bartholomew.fitzgerald@northwind-industries-holdings.example.com",
-    picture: "https://example.com/broken-avatar-404.png",
+    image: "https://example.com/broken-avatar-404.png",
   },
   recentActivity: [
     {
@@ -328,10 +326,9 @@ const emptyDataset: BreakUiDataset = {
   isAuthenticated: true,
   user: {
     id: "user_empty",
-    given_name: "",
-    family_name: "",
+    name: "",
     email: "a@b.test",
-    picture: null,
+    image: null,
   },
   recentActivity: [],
   trendingUniversities: [],
@@ -344,10 +341,9 @@ const oneDataset: BreakUiDataset = {
   isAuthenticated: true,
   user: {
     id: "user_one",
-    given_name: "Jo",
-    family_name: "",
+    name: "Jo",
     email: "jo@example.com",
-    picture: null,
+    image: null,
   },
   recentActivity: [
     {

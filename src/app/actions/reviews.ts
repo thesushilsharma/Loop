@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/drizzle/db";
 import { reviews } from "@/drizzle/schema";
+import { ensureAppUser, getCurrentUser } from "@/lib/auth/session";
 
 type ReviewFormResponse = {
   success: boolean;
@@ -15,10 +16,18 @@ export async function submitReview(
   formData: FormData,
 ): Promise<ReviewFormResponse> {
   try {
+    const user = await getCurrentUser();
+    if (!user?.id) {
+      return {
+        success: false,
+        message: "",
+        error: "You must be signed in to submit a review",
+      };
+    }
+
     const universityId = parseInt(formData.get("universityId") as string, 10);
     const rating = parseInt(formData.get("rating") as string, 10);
     const content = formData.get("content") as string;
-    const authId = formData.get("authId") as string;
 
     if (!rating) {
       return { success: false, message: "", error: "Please select a rating" };
@@ -40,9 +49,11 @@ export async function submitReview(
       };
     }
 
+    await ensureAppUser(user);
+
     await db.insert(reviews).values({
       universityId,
-      authId,
+      authId: user.id,
       rating,
       content: content.trim(),
     });

@@ -1,13 +1,12 @@
-import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { Suspense } from "react";
 import { Footer } from "@/components/footer";
 import Header from "@/components/header";
 import Hero from "@/components/hero";
+import { getCurrentUser } from "@/lib/auth/session";
 
 async function AuthHeader() {
-  const { isAuthenticated, getUser } = getKindeServerSession();
-  const [user, isAuth] = await Promise.all([getUser(), isAuthenticated()]);
-  return <Header isAuthenticated={!!isAuth} user={user} />;
+  const user = await getCurrentUser();
+  return <Header isAuthenticated={Boolean(user)} user={user} />;
 }
 
 export default function Home() {
@@ -16,7 +15,7 @@ export default function Home() {
       <Suspense fallback={<Header isAuthenticated={false} user={null} />}>
         <AuthHeader />
       </Suspense>
-      <main className="min-h-screen flex flex-col">
+      <main className="flex min-h-screen flex-col">
         {/* Navigation Bar */}
         <Hero />
       </main>

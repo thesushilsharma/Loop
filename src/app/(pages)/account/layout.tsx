@@ -1,8 +1,9 @@
-import { LogoutLink } from "@kinde-oss/kinde-auth-nextjs/components";
-import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getUserDisplayName } from "@/lib/auth/types";
 
 const accountNavItems = [
   { href: "/account/dashboard", label: "Dashboard" },
@@ -10,14 +11,27 @@ const accountNavItems = [
   { href: "/account/suggest", label: "Suggestions" },
 ];
 
-async function AccountGreeting() {
-  const { getUser } = getKindeServerSession();
-  const user = await getUser();
+async function AccountActions() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        render={<Link href="/auth/sign-in">Sign in</Link>}
+        nativeButton={false}
+      />
+    );
+  }
 
   return (
-    <span className="hidden text-sm text-muted-foreground sm:inline">
-      Welcome, {user?.given_name || "User"}
-    </span>
+    <>
+      <span className="hidden text-sm text-muted-foreground sm:inline">
+        Welcome, {getUserDisplayName(user)}
+      </span>
+      <SignOutButton />
+    </>
   );
 }
 
@@ -52,18 +66,12 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Suspense
               fallback={
                 <span className="hidden text-sm text-muted-foreground sm:inline">
-                  Welcome, User
+                  Loading…
                 </span>
               }
             >
-              <AccountGreeting />
+              <AccountActions />
             </Suspense>
-            <Button
-              variant="outline"
-              size="sm"
-              render={<LogoutLink>Log out</LogoutLink>}
-              nativeButton={false}
-            />
           </div>
         </nav>
       </header>

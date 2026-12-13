@@ -1,6 +1,5 @@
 "use client";
 
-import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import {
   AlertCircle,
   ChevronDown,
@@ -34,6 +33,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuggestions } from "@/hooks/useSuggestions";
+import { authClient } from "@/lib/auth/client";
 import type { SuggestionPost } from "@/lib/types/suggestions";
 import {
   cn,
@@ -61,7 +61,8 @@ export function SuggestionList({
   const [votingId, setVotingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const { user } = useKindeBrowserClient();
+  const { data: session } = authClient.useSession();
+  const user = session?.user ?? null;
 
   const displaySuggestions = hasInitial ? initialSuggestions : suggestions;
 

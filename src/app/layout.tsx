@@ -36,27 +36,27 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <AuthProvider>
-      <html lang="en" suppressHydrationWarning>
-        <body
-          className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+    <html lang="en" suppressHydrationWarning>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-md"
         >
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-md"
-          >
-            Skip to main content
-          </a>
-          <QueryProvider>
+          Skip to main content
+        </a>
+        <QueryProvider>
+          <AuthProvider>
             <NuqsAdapter>
               <main id="main-content" tabIndex={-1} className="outline-none">
                 {children}
               </main>
             </NuqsAdapter>
-          </QueryProvider>
-          <Toaster />
-        </body>
-      </html>
-    </AuthProvider>
+          </AuthProvider>
+        </QueryProvider>
+        <Toaster />
+      </body>
+    </html>
   );
 }
