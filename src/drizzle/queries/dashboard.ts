@@ -45,8 +45,32 @@ export interface DashboardUniversityItem {
   href?: string;
 }
 
+export interface DashboardRegionSummary {
+  region: string;
+  campusCount: number;
+  averageRating: number;
+  reviewCount: number;
+}
+
+export interface DashboardOverview {
+  platformAverageRating: number;
+  featuredCount: number;
+  totalReviewCount: number;
+  regions: DashboardRegionSummary[];
+}
+
+export interface DashboardContributorSpotlight {
+  id: string;
+  name: string;
+  points: number;
+  level: ReputationLevel;
+  isSelf: boolean;
+}
+
 export interface DashboardData {
   stats: DashboardStats;
+  overview: DashboardOverview;
+  topContributors: DashboardContributorSpotlight[];
   recentActivity: DashboardActivityItem[];
   universities: DashboardUniversityItem[];
 }
@@ -60,6 +84,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       recentReviews,
       recentPosts,
       recentComments,
+      allUsers,
       reviewCounts,
       postCounts,
       commentCounts,
@@ -133,6 +158,13 @@ export async function getDashboardData(): Promise<DashboardData> {
         .limit(6),
       tx
         .select({
+          id: users.id,
+          authId: users.authId,
+          name: users.name,
+        })
+        .from(users),
+      tx
+        .select({
           authId: reviews.authId,
           count: sql<number>`COUNT(*)`,
         })
@@ -188,6 +220,84 @@ export async function getDashboardData(): Promise<DashboardData> {
       .map(([authId]) => authId);
     const rankIdx = sortedLeaderboardIds.indexOf(user.id);
     const myRank = rankIdx >= 0 ? rankIdx + 1 : null;
+
+    const topContributors: DashboardContributorSpotlight[] = allUsers
+      .map((u) => {
+        const points = pointsByUser.get(u.authId) ?? 0;
+        return {
+          id: u.id,
+          name: u.name.trim() || "Student",
+          points,
+          level: getReputationLevel(points),
+          isSelf: u.authId === user.id,
+        };
+      })
+      .filter((c) => c.points > 0)
+      .sort((a, b) => b.points - a.points)
+      .slice(0, 3);
+
+    // Aggregate platform & regional overview metrics directly from campus rows
+    let ratingSum = 0;
+    let ratedCampuses = 0;
+    let featuredCount = 0;
+    let totalReviewCount = 0;
+
+    const regionAccumulator = new Map<
+      string,
+      {
+        campusCount: number;
+        ratingSum: number;
+        ratedCount: number;
+        reviewCount: number;
+      }
+    >();
+
+    for (const uni of trendingRows) {
+      const rating = Number(uni.averageRating ?? 0);
+      const revCount = Number(uni.reviewCount ?? 0);
+      if (rating > 0) {
+        ratingSum += rating;
+        ratedCampuses += 1;
+      }
+      if (uni.featured) featuredCount += 1;
+      totalReviewCount += revCount;
+
+      const regionKey = uni.region.trim() || uni.country.trim();
+      const existing = regionAccumulator.get(regionKey) ?? {
+        campusCount: 0,
+        ratingSum: 0,
+        ratedCount: 0,
+        reviewCount: 0,
+      };
+      existing.campusCount += 1;
+      if (rating > 0) {
+        existing.ratingSum += rating;
+        existing.ratedCount += 1;
+      }
+      existing.reviewCount += revCount;
+      regionAccumulator.set(regionKey, existing);
+    }
+
+    const platformAverageRating =
+      ratedCampuses > 0 ? Number((ratingSum / ratedCampuses).toFixed(1)) : 0;
+
+    const regions: DashboardRegionSummary[] = Array.from(
+      regionAccumulator.entries(),
+    )
+      .map(([region, acc]) => ({
+        region,
+        campusCount: acc.campusCount,
+        averageRating:
+          acc.ratedCount > 0
+            ? Number((acc.ratingSum / acc.ratedCount).toFixed(1))
+            : 0,
+        reviewCount: acc.reviewCount,
+      }))
+      .sort(
+        (a, b) =>
+          b.campusCount - a.campusCount || b.reviewCount - a.reviewCount,
+      )
+      .slice(0, 5);
 
     const activityTimeline: Array<{
       timestamp: number;
@@ -245,6 +355,13 @@ export async function getDashboardData(): Promise<DashboardData> {
         myRank,
         totalUniversities: trendingRows.length,
       },
+      overview: {
+        platformAverageRating,
+        featuredCount,
+        totalReviewCount,
+        regions,
+      },
+      topContributors,
       recentActivity: activityTimeline.slice(0, 12).map((entry) => entry.item),
       universities: trendingRows.slice(0, 9).map((uni) => ({
         universityId: uni.universityId,

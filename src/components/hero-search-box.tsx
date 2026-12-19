@@ -85,7 +85,7 @@ export function HeroSearchBox() {
               name="query"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search universities, locations, or countries…"
+              placeholder="Search campuses, cities, or countries…"
               autoComplete="off"
               className="[&::-webkit-search-cancel-button]:hidden"
             />

@@ -4,10 +4,14 @@ import {
   Activity,
   ArrowUpRight,
   Award,
+  CheckCircle2,
+  Circle,
+  Compass,
   GraduationCap,
   MapPin,
   MessageSquare,
   Search,
+  Sparkles,
   Star,
   Trophy,
 } from "lucide-react";
@@ -15,7 +19,11 @@ import Link from "next/link";
 import type * as React from "react";
 import { useMemo, useState } from "react";
 import { HeroSearchBox } from "@/components/hero-search-box";
-import { ReputationBadge } from "@/components/reputation-badge";
+import {
+  getNextReputationTier,
+  ReputationBadge,
+} from "@/components/reputation-badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,15 +41,32 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { RatingGauge } from "@/components/ui/rating-gauge";
+import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   DashboardActivityItem,
+  DashboardContributorSpotlight,
+  DashboardOverview,
   DashboardStats,
   DashboardUniversityItem,
 } from "@/drizzle/queries/dashboard";
-import { formatCount, formatCountLabel, formatRating } from "@/lib/utils";
+import { splitUserName } from "@/lib/auth/types";
+import {
+  cn,
+  formatCount,
+  formatCountLabel,
+  formatRating,
+  getInitials,
+} from "@/lib/utils";
 
-export type { DashboardActivityItem, DashboardStats, DashboardUniversityItem };
+export type {
+  DashboardActivityItem,
+  DashboardContributorSpotlight,
+  DashboardOverview,
+  DashboardStats,
+  DashboardUniversityItem,
+};
 
 type ButtonVariant = React.ComponentProps<typeof Button>["variant"];
 
@@ -78,14 +103,23 @@ const MAX_TRENDING_UNIVERSITIES = 9;
 
 type ActivityFilter = "all" | "review" | "suggestion" | "comment";
 
+function splitForInitials(name: string): string {
+  const { firstName, lastName } = splitUserName(name);
+  return getInitials(firstName, lastName, name);
+}
+
 export function DashboardView({
   quickActions = defaultQuickActions,
   stats,
+  overview,
+  topContributors,
   recentActivity,
   universities,
 }: {
   quickActions?: DashboardAction[];
   stats?: DashboardStats;
+  overview?: DashboardOverview;
+  topContributors?: DashboardContributorSpotlight[];
   recentActivity: DashboardActivityItem[];
   universities: DashboardUniversityItem[];
 }) {
@@ -112,6 +146,36 @@ export function DashboardView({
   }, [recentActivity, activityFilter]);
 
   const visibleUniversities = universities.slice(0, MAX_TRENDING_UNIVERSITIES);
+  const tierProgress = stats
+    ? getNextReputationTier(stats.myReputationPoints)
+    : null;
+  const maxRegionCampuses =
+    overview && overview.regions.length > 0
+      ? Math.max(...overview.regions.map((r) => r.campusCount), 1)
+      : 1;
+
+  const loopSteps = stats
+    ? [
+        {
+          label: "Write a campus review",
+          points: "+25 pts",
+          done: stats.myReviewsCount > 0,
+          href: "/account/uni",
+        },
+        {
+          label: "Propose a community idea",
+          points: "+15 pts",
+          done: stats.myPostsCount > 0,
+          href: "/account/suggest",
+        },
+        {
+          label: "Reply in a thread",
+          points: "+10 pts",
+          done: stats.myCommentsCount > 0,
+          href: "/account/suggest",
+        },
+      ]
+    : [];
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 p-4 sm:p-6 lg:p-8">
@@ -122,8 +186,8 @@ export function DashboardView({
             Campus Dashboard
           </h1>
           <p className="max-w-[60ch] text-pretty text-sm text-muted-foreground sm:text-base">
-            Track live campus reviews, student suggestions, and your community
-            reputation in one workspace.
+            Track live campus reviews, regional ratings, student suggestions,
+            and your community reputation in one workspace.
           </p>
         </div>
 
@@ -222,20 +286,266 @@ export function DashboardView({
           </div>
         )}
 
-        {/* Quick Campus Search */}
-        <div className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium text-foreground">
-              Jump to a university
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Search directly across campus profiles, locations, and student
-              ratings.
-            </span>
-          </div>
-          <HeroSearchBox />
-        </div>
+        {/* Quick Campus Search Card */}
+        <Card className="py-4">
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium text-foreground">
+                Jump to a university
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Search directly across campus profiles, locations, and student
+                ratings.
+              </span>
+            </div>
+            <HeroSearchBox />
+          </CardContent>
+        </Card>
       </div>
+
+      {/* Concept & Design Overview Grid */}
+      {(overview || stats) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Platform Rating Pulse */}
+          {overview && (
+            <Card className="lg:col-span-4">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Sparkles
+                    className="size-4 text-primary"
+                    aria-hidden="true"
+                  />
+                  <h2>Campus Rating Pulse</h2>
+                </CardTitle>
+                <CardDescription>
+                  Composite sentiment across{" "}
+                  {formatCount(stats?.totalUniversities ?? 0)} indexed
+                  universities.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-1 flex-col justify-between gap-5">
+                <div className="flex items-center justify-center rounded-xl border border-border/60 bg-muted/35 py-5">
+                  <RatingGauge
+                    value={overview.platformAverageRating}
+                    size="lg"
+                    showLabel={true}
+                    showEmoji={true}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5">
+                    <p className="text-xs text-muted-foreground">
+                      Featured Campuses
+                    </p>
+                    <p className="mt-0.5 text-lg font-semibold text-foreground tabular-nums">
+                      {formatCount(overview.featuredCount)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5">
+                    <p className="text-xs text-muted-foreground">
+                      Student Reviews
+                    </p>
+                    <p className="mt-0.5 text-lg font-semibold text-foreground tabular-nums">
+                      {formatCount(overview.totalReviewCount)}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Regional Hubs Breakdown */}
+          {overview && (
+            <Card className="lg:col-span-4">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Compass className="size-4 text-primary" aria-hidden="true" />
+                  <h2>Academic Hubs</h2>
+                </CardTitle>
+                <CardDescription>
+                  Click a hub to filter campuses and ratings by region.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {overview.regions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Regional data will appear as campuses are indexed.
+                  </p>
+                ) : (
+                  overview.regions.map((item) => {
+                    const ratio = Math.max(
+                      0.14,
+                      item.campusCount / maxRegionCampuses,
+                    );
+                    return (
+                      <Link
+                        key={item.region}
+                        href={`/account/uni?query=${encodeURIComponent(item.region)}`}
+                        className="group flex flex-col gap-1.5 rounded-lg p-2 -mx-2 transition-colors duration-150 ease-out hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99]"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-sm">
+                          <span
+                            dir="auto"
+                            className="flex min-w-0 items-center gap-1.5 font-medium text-foreground transition-colors group-hover:text-primary"
+                          >
+                            <MapPin
+                              className="size-3.5 shrink-0 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{item.region}</span>
+                          </span>
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                            {formatCountLabel(
+                              item.campusCount,
+                              "campus",
+                              "campuses",
+                            )}{" "}
+                            ·{" "}
+                            <span className="font-semibold text-foreground">
+                              {formatRating(item.averageRating)}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out"
+                            style={{ transform: `scaleX(${ratio})` }}
+                          />
+                        </div>
+                      </Link>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Contribution Loop & Community Leaders */}
+          {stats && tierProgress && (
+            <Card className="lg:col-span-4">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Trophy className="size-4 text-primary" aria-hidden="true" />
+                  <h2>Contribution Loop</h2>
+                </CardTitle>
+                <CardDescription>
+                  {tierProgress.nextLabel ? (
+                    <span className="tabular-nums">
+                      Earn {formatCount(tierProgress.pointsRemaining)} more pts
+                      to reach {tierProgress.nextIcon} {tierProgress.nextLabel}.
+                    </span>
+                  ) : (
+                    "Highest contributor tier unlocked."
+                  )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {/* GPU-accelerated tier progress bar */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+                    <span>Tier progress</span>
+                    <span>{tierProgress.progressPercent}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out"
+                      style={{
+                        transform: `scaleX(${Math.max(0.04, tierProgress.progressPercent / 100)})`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Contribution milestones */}
+                <div className="flex flex-col gap-1.5">
+                  {loopSteps.map((step) => (
+                    <Link
+                      key={step.label}
+                      href={step.href}
+                      className="group flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm transition-[border-color,background-color,transform] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 active:scale-[0.99]"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {step.done ? (
+                          <CheckCircle2
+                            className="size-4 shrink-0 text-success"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Circle
+                            className="size-4 shrink-0 text-muted-foreground/50"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span
+                          className={cn(
+                            "truncate",
+                            step.done
+                              ? "text-muted-foreground line-through"
+                              : "font-medium text-foreground group-hover:text-primary",
+                          )}
+                        >
+                          {step.label}
+                        </span>
+                      </span>
+                      <Badge
+                        variant={step.done ? "secondary" : "outline"}
+                        className="shrink-0 tabular-nums"
+                      >
+                        {step.points}
+                      </Badge>
+                    </Link>
+                  ))}
+                </div>
+
+                {topContributors && topContributors.length > 0 && (
+                  <>
+                    <Separator />
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Top Contributors
+                        </span>
+                        <Link
+                          href="/account/leaderboard"
+                          className="text-xs font-medium text-primary hover:underline"
+                        >
+                          Full standings
+                        </Link>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        {topContributors.map((leader) => (
+                          <div
+                            key={leader.id}
+                            className="flex items-center justify-between gap-2 text-sm"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <Avatar className="size-7 shrink-0">
+                                <AvatarFallback className="text-[11px]">
+                                  {splitForInitials(leader.name)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <span
+                                dir="auto"
+                                className="truncate font-medium text-foreground"
+                              >
+                                {leader.name}
+                                {leader.isSelf ? " (You)" : ""}
+                              </span>
+                            </div>
+                            <span className="shrink-0 text-xs font-semibold text-primary tabular-nums">
+                              {formatCount(leader.points)} pts
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Recent Activity & Trending Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -449,7 +759,7 @@ export function DashboardView({
                         <Link
                           key={uni.universityId ?? uni.name}
                           href={uni.href}
-                          className="group flex flex-col gap-1.5 rounded-lg border border-border p-4 transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
+                          className="group flex flex-col gap-1.5 rounded-lg border border-border p-4 transition-[border-color,box-shadow,transform] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.985] [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5"
                         >
                           {cardInner}
                         </Link>
@@ -459,7 +769,7 @@ export function DashboardView({
                     return (
                       <div
                         key={uni.universityId ?? uni.name}
-                        className="group flex flex-col gap-1.5 rounded-lg border border-border p-4 transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-xs"
+                        className="group flex flex-col gap-1.5 rounded-lg border border-border p-4 transition-[border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs"
                       >
                         {cardInner}
                       </div>

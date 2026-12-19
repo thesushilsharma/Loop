@@ -11,6 +11,8 @@ async function DashboardGate() {
   return (
     <DashboardView
       stats={data.stats}
+      overview={data.overview}
+      topContributors={data.topContributors}
       recentActivity={data.recentActivity}
       universities={data.universities}
     />

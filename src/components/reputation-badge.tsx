@@ -15,6 +15,62 @@ export function getReputationLevel(points: number): ReputationLevel {
   return "newcomer";
 }
 
+const TIER_THRESHOLDS: Array<{
+  level: ReputationLevel;
+  floor: number;
+  nextLevel: ReputationLevel | null;
+  nextThreshold: number | null;
+}> = [
+  { level: "newcomer", floor: 0, nextLevel: "contributor", nextThreshold: 30 },
+  { level: "contributor", floor: 30, nextLevel: "trusted", nextThreshold: 100 },
+  { level: "trusted", floor: 100, nextLevel: "expert", nextThreshold: 250 },
+  { level: "expert", floor: 250, nextLevel: "legend", nextThreshold: 500 },
+  { level: "legend", floor: 500, nextLevel: null, nextThreshold: null },
+];
+
+export function getNextReputationTier(points: number): {
+  currentLevel: ReputationLevel;
+  nextLevel: ReputationLevel | null;
+  nextLabel: string | null;
+  nextIcon: string | null;
+  pointsRemaining: number;
+  progressPercent: number;
+} {
+  const safePoints = Math.max(0, points);
+  const currentLevel = getReputationLevel(safePoints);
+  const entry =
+    TIER_THRESHOLDS.find((item) => item.level === currentLevel) ??
+    TIER_THRESHOLDS[0];
+
+  if (!entry.nextLevel || entry.nextThreshold === null) {
+    return {
+      currentLevel,
+      nextLevel: null,
+      nextLabel: null,
+      nextIcon: null,
+      pointsRemaining: 0,
+      progressPercent: 100,
+    };
+  }
+
+  const span = entry.nextThreshold - entry.floor;
+  const gained = safePoints - entry.floor;
+  const progressPercent = Math.min(
+    100,
+    Math.max(0, Math.round((gained / span) * 100)),
+  );
+  const nextConfig = LEVEL_CONFIG[entry.nextLevel];
+
+  return {
+    currentLevel,
+    nextLevel: entry.nextLevel,
+    nextLabel: nextConfig.label,
+    nextIcon: nextConfig.icon,
+    pointsRemaining: Math.max(0, entry.nextThreshold - safePoints),
+    progressPercent,
+  };
+}
+
 const LEVEL_CONFIG: Record<
   ReputationLevel,
   { label: string; icon: string; badgeClass: string }
