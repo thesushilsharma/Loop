@@ -89,7 +89,7 @@ export function HeroCampusPreview() {
             <CardContent className="flex flex-col gap-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <CardTitle className="text-balance text-lg leading-snug">
+                  <CardTitle className="min-h-[3.25rem] text-balance text-lg leading-snug">
                     {campus.name}
                   </CardTitle>
                   <CardDescription>{campus.location}</CardDescription>
@@ -114,7 +114,7 @@ export function HeroCampusPreview() {
                 />
               </div>
 
-              <blockquote className="rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed text-foreground">
+              <blockquote className="min-h-[5.75rem] rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed text-foreground">
                 “{campus.quote}”
                 <footer className="mt-2 text-xs text-muted-foreground">
                   — {campus.author}

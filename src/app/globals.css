@@ -172,6 +172,24 @@
   html {
     scroll-behavior: smooth;
   }
+
+  .animate-hero-float {
+    animation: hero-float 7s ease-in-out infinite;
+  }
+
+  .animate-hero-float-delayed {
+    animation: hero-float 8.5s ease-in-out infinite 1.8s;
+  }
+}
+
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
