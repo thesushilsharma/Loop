@@ -4,9 +4,11 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Scale,
   Search,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { throttle, useQueryStates } from "nuqs";
 import { useRef, useState } from "react";
 import SearchFormSkeleton from "@/app/(pages)/account/uni/loading";
@@ -52,6 +54,7 @@ const sortOptions = [
 export function SearchForm() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [compareIds, setCompareIds] = useState<number[]>([]);
 
   const [{ query, sortBy, page }, setSearchState] =
     useQueryStates(uniSearchParams);
@@ -100,6 +103,18 @@ export function SearchForm() {
   const handleClearAll = () => {
     void setSearchState({ query: null, sortBy: null, page: null });
     inputRef.current?.focus();
+  };
+
+  const handleToggleCompare = (universityId: number) => {
+    setCompareIds((prev) => {
+      if (prev.includes(universityId)) {
+        return prev.filter((id) => id !== universityId);
+      }
+      if (prev.length >= 3) {
+        return prev;
+      }
+      return [...prev, universityId];
+    });
   };
 
   const hasActiveFilters = Boolean(query.trim() || sortBy);
@@ -272,7 +287,13 @@ export function SearchForm() {
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {visibleUniversities.map((uni) => (
-              <UniCard key={uni.universityId} uni={uni} />
+              <UniCard
+                key={uni.universityId}
+                uni={uni}
+                isCompared={compareIds.includes(uni.universityId)}
+                compareDisabled={compareIds.length >= 3}
+                onToggleCompare={handleToggleCompare}
+              />
             ))}
           </div>
 
@@ -317,6 +338,39 @@ export function SearchForm() {
             </div>
           )}
         </div>
+      )}
+
+      {compareIds.length > 0 && (
+        <aside
+          aria-label="Campus comparison selection"
+          className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full border bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur-md"
+        >
+          <span className="text-xs font-medium text-foreground tabular-nums sm:text-sm">
+            {compareIds.length}/3 campuses selected
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCompareIds([])}
+              className="h-8 rounded-full px-3 text-xs"
+            >
+              Clear
+            </Button>
+            <Button
+              size="sm"
+              render={
+                <Link href={`/account/compare?ids=${compareIds.join(",")}`} />
+              }
+              nativeButton={false}
+              className="h-8 rounded-full px-4 text-xs"
+            >
+              <Scale data-icon="inline-start" aria-hidden="true" />
+              Compare Now
+            </Button>
+          </div>
+        </aside>
       )}
     </div>
   );

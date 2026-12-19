@@ -1,4 +1,9 @@
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs";
+import {
+  parseAsArrayOf,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+} from "nuqs";
 
 export const UNI_SORT_OPTIONS = ["name", "rating"] as const;
 export type UniSortOption = (typeof UNI_SORT_OPTIONS)[number];
@@ -54,4 +59,8 @@ export const discussionSearchParams = {
   discussionSort: parseAsStringLiteral(DISCUSSION_SORT_OPTIONS).withDefault(
     "recent",
   ),
+};
+
+export const compareSearchParams = {
+  ids: parseAsArrayOf(parseAsInteger).withDefault([]),
 };

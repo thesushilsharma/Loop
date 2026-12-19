@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, MapPin } from "lucide-react";
+import { ArrowUpRight, Check, MapPin, Scale } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -15,32 +15,62 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StarRating } from "@/components/ui/star-rating";
 import { useReviews } from "@/hooks/useReviews";
+import { getCampusTierId, SENTIMENT_TIER_MAP } from "@/lib/sentiment-tiers";
 import type { University } from "@/lib/types";
-import { formatCountLabel, formatRating } from "@/lib/utils";
+import { cn, formatCountLabel, formatRating } from "@/lib/utils";
 
-export function UniCard({ uni }: { uni: University }) {
+export type UniversityDirectoryItem = University & {
+  rating?: number;
+  averageRating?: number;
+  reviewCount?: number;
+};
+
+export function UniCard({
+  uni,
+  isCompared = false,
+  compareDisabled = false,
+  onToggleCompare,
+}: {
+  uni: UniversityDirectoryItem;
+  isCompared?: boolean;
+  compareDisabled?: boolean;
+  onToggleCompare?: (universityId: number) => void;
+}) {
   const [erroredUrl, setErroredUrl] = useState<string | null>(null);
   const showImage = Boolean(uni.imageUrl && erroredUrl !== uni.imageUrl);
+
+  const hasPreloadedStats =
+    uni.reviewCount !== undefined &&
+    (uni.averageRating !== undefined || uni.rating !== undefined);
 
   const {
     data: reviews,
     isLoading,
     error,
-  } = useReviews(uni.universityId.toString());
+  } = useReviews(uni.universityId.toString(), { enabled: !hasPreloadedStats });
 
-  const aggregateRating =
-    reviews && reviews.length > 0
+  const aggregateRating = hasPreloadedStats
+    ? Number(uni.averageRating ?? uni.rating ?? 0)
+    : reviews && reviews.length > 0
       ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
       : null;
 
-  const reviewCount = reviews?.length || 0;
+  const reviewCount = hasPreloadedStats
+    ? Number(uni.reviewCount ?? 0)
+    : reviews?.length || 0;
+
+  const showVerdict =
+    aggregateRating !== null && (aggregateRating > 0 || reviewCount > 0);
+  const tier = showVerdict
+    ? SENTIMENT_TIER_MAP[getCampusTierId(aggregateRating)]
+    : null;
+
   const trimmedAddress = uni.address?.trim();
   const trimmedDescription = uni.description?.trim();
 
   return (
-    <Card className="flex flex-col justify-between transition-[border-color,box-shadow] duration-150 [content-visibility:auto] [contain-intrinsic-size:auto_360px] hover:border-primary/40 hover:shadow-md">
+    <Card className="flex flex-col justify-between transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-md">
       <div className="flex min-w-0 flex-col gap-4">
         <CardHeader>
           {showImage && uni.imageUrl ? (
@@ -88,18 +118,28 @@ export function UniCard({ uni }: { uni: University }) {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            {isLoading ? (
-              <Skeleton className="h-5 w-28" />
-            ) : error ? (
+            {!hasPreloadedStats && isLoading ? (
+              <Skeleton className="h-6 w-36" />
+            ) : !hasPreloadedStats && error ? (
               <span className="text-xs text-muted-foreground">
                 Rating unavailable
               </span>
-            ) : aggregateRating !== null ? (
+            ) : tier && aggregateRating !== null ? (
               <div className="flex flex-wrap items-center gap-2">
-                <StarRating rating={aggregateRating} />
-                <span className="text-sm font-medium tabular-nums">
-                  {formatRating(aggregateRating)}
-                </span>
+                <Badge
+                  variant="outline"
+                  className="shrink-0 gap-1.5 tabular-nums"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: tier.color }}
+                  />
+                  <span>{tier.label}</span>
+                  <span className="text-muted-foreground">
+                    · {formatRating(aggregateRating)}
+                  </span>
+                </Badge>
                 <Badge variant="secondary" className="tabular-nums">
                   {formatCountLabel(reviewCount, "review", "reviews", true)}
                 </Badge>
@@ -111,15 +151,33 @@ export function UniCard({ uni }: { uni: University }) {
         </CardContent>
       </div>
 
-      <CardFooter>
+      <CardFooter className={cn("gap-2", onToggleCompare && "flex-wrap")}>
         <Button
           render={<Link href={`/account/uni/${uni.universityId}`} />}
           nativeButton={false}
-          className="w-full"
+          className={onToggleCompare ? "min-w-0 flex-1" : "w-full"}
         >
           View Details
           <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
         </Button>
+
+        {onToggleCompare && (
+          <Button
+            type="button"
+            variant={isCompared ? "secondary" : "outline"}
+            aria-pressed={isCompared}
+            disabled={compareDisabled && !isCompared}
+            onClick={() => onToggleCompare(uni.universityId)}
+            className="shrink-0 gap-1.5 tabular-nums"
+          >
+            {isCompared ? (
+              <Check className="size-3.5 text-primary" aria-hidden="true" />
+            ) : (
+              <Scale className="size-3.5" aria-hidden="true" />
+            )}
+            <span>{isCompared ? "Selected" : "Compare"}</span>
+          </Button>
+        )}
       </CardFooter>
     </Card>
   );

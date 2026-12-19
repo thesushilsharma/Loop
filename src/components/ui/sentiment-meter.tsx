@@ -213,7 +213,7 @@ export function SentimentMeter({
               onBlur={() => setHoveredId(null)}
               onClick={() => handleToggleSegment(seg.id)}
               className={cn(
-                "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-[opacity,border-color,background-color,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+                "flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-xs transition-[opacity,border-color,background-color,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
                 isSelected
                   ? "border-primary/40 bg-accent/60"
                   : "border-border/60 bg-muted/20 hover:bg-muted/50",
