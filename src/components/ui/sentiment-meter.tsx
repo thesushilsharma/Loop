@@ -52,14 +52,33 @@ function formatPercentLabel(count: number, total: number): string {
 export function SentimentMeter({
   segments,
   unitLabel = "Reviews",
+  selectedId: controlledSelectedId,
+  onSelectSegment,
   className,
 }: {
   segments: SentimentSegment[];
   unitLabel?: string;
+  selectedId?: string | null;
+  onSelectSegment?: (id: string | null) => void;
   className?: string;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [uncontrolledSelectedId, setUncontrolledSelectedId] = useState<
+    string | null
+  >(null);
+
+  const isControlled = controlledSelectedId !== undefined;
+  const selectedId = isControlled
+    ? controlledSelectedId
+    : uncontrolledSelectedId;
+
+  const handleToggleSegment = (id: string) => {
+    const next = selectedId === id ? null : id;
+    if (!isControlled) {
+      setUncontrolledSelectedId(next);
+    }
+    onSelectSegment?.(next);
+  };
 
   const total = segments.reduce((sum, seg) => sum + Math.max(0, seg.count), 0);
   const nonZeroSegments = segments.filter((seg) => seg.count > 0);
@@ -192,9 +211,7 @@ export function SentimentMeter({
               onMouseLeave={() => setHoveredId(null)}
               onFocus={() => setHoveredId(seg.id)}
               onBlur={() => setHoveredId(null)}
-              onClick={() =>
-                setSelectedId((prev) => (prev === seg.id ? null : seg.id))
-              }
+              onClick={() => handleToggleSegment(seg.id)}
               className={cn(
                 "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-[opacity,border-color,background-color,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
                 isSelected

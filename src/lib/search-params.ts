@@ -31,3 +31,18 @@ export const leaderboardSearchParams = {
   filter: parseAsString.withDefault(""),
   page: parseAsInteger.withDefault(1),
 };
+
+export const REVIEW_TIER_FILTERS = [
+  "skip",
+  "mixed",
+  "go-for-it",
+  "top-pick",
+] as const;
+
+export const REVIEW_SORT_OPTIONS = ["recent", "helpful"] as const;
+export type ReviewSortOption = (typeof REVIEW_SORT_OPTIONS)[number];
+
+export const reviewSearchParams = {
+  tier: parseAsStringLiteral(REVIEW_TIER_FILTERS),
+  sort: parseAsStringLiteral(REVIEW_SORT_OPTIONS).withDefault("recent"),
+};

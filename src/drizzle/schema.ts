@@ -8,6 +8,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -107,6 +108,24 @@ export const reviews = pgTable(
     updatedAt: timestamp("updated_at").defaultNow(),
   },
   (table) => [index("user_review_idx").on(table.authId, table.universityId)],
+);
+
+// Review helpful votes table
+export const reviewVotes = pgTable(
+  "review_votes",
+  {
+    voteId: serial("vote_id").primaryKey(),
+    authId: text("auth_Id")
+      .notNull()
+      .references(() => users.authId, { onDelete: "cascade" }),
+    reviewId: integer("review_id")
+      .notNull()
+      .references(() => reviews.reviewId, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("review_vote_unique_idx").on(table.reviewId, table.authId),
+  ],
 );
 
 // Posts table
@@ -271,10 +290,22 @@ export const commentVotesRelations = relations(commentVotes, ({ one }) => ({
   }),
 }));
 
-export const reviewRelations = relations(reviews, ({ one }) => ({
+export const reviewRelations = relations(reviews, ({ one, many }) => ({
   university: one(universities, {
     fields: [reviews.universityId],
     references: [universities.universityId],
+  }),
+  votes: many(reviewVotes),
+}));
+
+export const reviewVotesRelations = relations(reviewVotes, ({ one }) => ({
+  review: one(reviews, {
+    fields: [reviewVotes.reviewId],
+    references: [reviews.reviewId],
+  }),
+  user: one(users, {
+    fields: [reviewVotes.authId],
+    references: [users.authId],
   }),
 }));
 
