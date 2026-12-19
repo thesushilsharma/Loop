@@ -1,5 +1,6 @@
 "use client";
 
+import { useForm } from "@tanstack/react-form";
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
+import { z } from "zod";
 import { postComment, postVoteComment } from "@/app/actions/uniComments";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -27,11 +29,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Meter } from "@/components/ui/meter";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { toFieldErrors } from "@/lib/form-utils";
 import type { UniComment, UniReply } from "@/lib/types/comments";
 import {
   cn,
@@ -43,15 +52,23 @@ import {
 import { getUniversityComments } from "@/server/dbComments";
 
 type FormActionResponse = {
-  success: boolean;
-  message: string;
-  error: string;
+  success?: boolean;
+  message?: string;
+  error?: string;
 };
+
+const commentSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "Comment cannot be empty")
+    .max(1000, "Comment must be 1000 characters or less"),
+});
 
 export function CommentsSection({ universityId }: { universityId: number }) {
   const [comments, setComments] = useState<UniComment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [newComment, setNewComment] = useState("");
+  const [commentState, setCommentState] = useState<FormActionResponse>({});
 
   const initialState: FormActionResponse = {
     message: "",
@@ -59,14 +76,35 @@ export function CommentsSection({ universityId }: { universityId: number }) {
     success: false,
   };
 
-  const [commentState, postCommentAction, isCommentPending] = useActionState(
-    postComment,
-    initialState,
-  );
   const [voteState, postVoteAction, _isVotePending] = useActionState(
     postVoteComment,
     initialState,
   );
+
+  const commentForm = useForm({
+    defaultValues: {
+      content: "",
+    },
+    validators: {
+      onSubmit: commentSchema,
+    },
+    onSubmit: async ({ value }) => {
+      setCommentState({});
+
+      const formData = new FormData();
+      formData.append("universityId", String(universityId));
+      formData.append("content", value.content.trim());
+
+      const result = await postComment(initialState, formData);
+      setCommentState(result);
+
+      if (result.success) {
+        commentForm.reset();
+        const data = await getUniversityComments(universityId);
+        setComments(data || []);
+      }
+    },
+  });
 
   useEffect(() => {
     async function fetchComments() {
@@ -83,17 +121,6 @@ export function CommentsSection({ universityId }: { universityId: number }) {
 
     fetchComments();
   }, [universityId]);
-
-  useEffect(() => {
-    async function refetchOnSuccess() {
-      if (commentState.success) {
-        setNewComment("");
-        const data = await getUniversityComments(universityId);
-        setComments(data || []);
-      }
-    }
-    refetchOnSuccess();
-  }, [commentState, universityId]);
 
   useEffect(() => {
     async function refetchOnVote() {
@@ -114,29 +141,72 @@ export function CommentsSection({ universityId }: { universityId: number }) {
           <CardTitle className="text-lg">Add a Comment</CardTitle>
         </CardHeader>
         <CardContent>
-          <form className="flex gap-3" action={postCommentAction}>
-            <input type="hidden" name="universityId" value={universityId} />
-            <Input
-              name="content"
-              autoComplete="off"
-              enterKeyHint="send"
-              maxLength={1000}
-              placeholder="Share your thoughts…"
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              required
-              className="flex-1"
-            />
-            <Button type="submit" disabled={isCommentPending}>
-              {isCommentPending ? (
-                <>
-                  <Spinner data-icon="inline-start" />
-                  Posting
-                </>
-              ) : (
-                "Post"
-              )}
-            </Button>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void commentForm.handleSubmit();
+            }}
+          >
+            <FieldGroup>
+              <commentForm.Field name="content">
+                {(field) => {
+                  const isInvalid =
+                    field.state.meta.isTouched && !field.state.meta.isValid;
+
+                  return (
+                    <Field data-invalid={isInvalid || undefined}>
+                      <FieldLabel
+                        htmlFor="uni-comment-content"
+                        className="sr-only"
+                      >
+                        Comment
+                      </FieldLabel>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                        <commentForm.Subscribe
+                          selector={(state) => state.isSubmitting}
+                        >
+                          {(isSubmitting) => (
+                            <>
+                              <Input
+                                id="uni-comment-content"
+                                name={field.name}
+                                autoComplete="off"
+                                enterKeyHint="send"
+                                maxLength={1000}
+                                placeholder="Share your thoughts…"
+                                value={field.state.value}
+                                onBlur={field.handleBlur}
+                                onChange={(event) =>
+                                  field.handleChange(event.target.value)
+                                }
+                                disabled={isSubmitting}
+                                aria-invalid={isInvalid}
+                                className="flex-1"
+                              />
+                              <Button type="submit" disabled={isSubmitting}>
+                                {isSubmitting ? (
+                                  <>
+                                    <Spinner data-icon="inline-start" />
+                                    Posting…
+                                  </>
+                                ) : (
+                                  "Post"
+                                )}
+                              </Button>
+                            </>
+                          )}
+                        </commentForm.Subscribe>
+                      </div>
+                      {isInvalid && (
+                        <FieldError
+                          errors={toFieldErrors(field.state.meta.errors)}
+                        />
+                      )}
+                    </Field>
+                  );
+                }}
+              </commentForm.Field>
+            </FieldGroup>
           </form>
         </CardContent>
         {(commentState.error ||

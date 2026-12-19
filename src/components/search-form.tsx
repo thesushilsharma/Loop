@@ -1,13 +1,20 @@
 "use client";
 
-import { AlertCircle, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { useQueryState } from "nuqs";
-import { useState } from "react";
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  X,
+} from "lucide-react";
+import { throttle, useQueryStates } from "nuqs";
+import { useRef, useState } from "react";
 import SearchFormSkeleton from "@/app/(pages)/account/uni/loading";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -17,6 +24,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
 import {
@@ -30,7 +38,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { UniCard } from "@/components/uni-card";
 import { useUniSearchFilterQuery } from "@/hooks/useUniSearch";
-import { formatCount } from "@/lib/utils";
+import { type UniSortOption, uniSearchParams } from "@/lib/search-params";
+import { cn, formatCount } from "@/lib/utils";
 
 const PAGE_SIZE = 18;
 
@@ -41,26 +50,22 @@ const sortOptions = [
 ];
 
 export function SearchForm() {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [page, setPage] = useState(1);
 
-  const [query, setQuery] = useQueryState("query");
-  const [sortBy, setSortBy] = useQueryState("sortBy");
+  const [{ query, sortBy, page }, setSearchState] =
+    useQueryStates(uniSearchParams);
+
   const {
     data: universities,
     isLoading,
     isError,
+    isFetching,
     refetch,
   } = useUniSearchFilterQuery();
 
-  const handleSubmit = async (formData: FormData) => {
-    const queryValue = (formData.get("query") as string) || "";
-    const sortByValue = (formData.get("sortBy") as string) || "";
-
-    setQuery(queryValue || null);
-    setSortBy(sortByValue || null);
-    setPage(1);
-
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setIsSubmitting(true);
     try {
       await refetch();
@@ -70,18 +75,37 @@ export function SearchForm() {
   };
 
   const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setQuery(event.target.value || null);
-    setPage(1);
+    const nextValue = event.target.value;
+    void setSearchState(
+      {
+        query: nextValue || null,
+        page: null,
+      },
+      { limitUrlUpdates: throttle(150) },
+    );
+  };
+
+  const handleClearSearch = () => {
+    void setSearchState({ query: null, page: null });
+    inputRef.current?.focus();
   };
 
   const handleSort = (value: string | null) => {
-    setSortBy(value || null);
-    setPage(1);
+    void setSearchState({
+      sortBy: (value as UniSortOption | null) ?? null,
+      page: null,
+    });
   };
 
+  const handleClearAll = () => {
+    void setSearchState({ query: null, sortBy: null, page: null });
+    inputRef.current?.focus();
+  };
+
+  const hasActiveFilters = Boolean(query.trim() || sortBy);
   const totalResults = universities?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalResults / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
+  const safePage = Math.min(Math.max(1, page), totalPages);
   const startIdx = (safePage - 1) * PAGE_SIZE;
   const visibleUniversities =
     universities?.slice(startIdx, startIdx + PAGE_SIZE) ?? [];
@@ -90,27 +114,50 @@ export function SearchForm() {
     <div className="flex w-full flex-col gap-8">
       {/* Search Form */}
       <form
-        action={handleSubmit}
+        onSubmit={handleSubmit}
         className="rounded-xl border bg-card p-5 shadow-xs"
       >
         <FieldGroup className="flex flex-col gap-4 sm:flex-row sm:items-end">
           {/* Search Input */}
           <Field className="flex-1">
             <FieldLabel htmlFor="query">Search by Name or Address</FieldLabel>
-            <InputGroup>
+            <InputGroup className="transition-[border-color,box-shadow] duration-150 ease-out">
               <InputGroupAddon>
-                <Search aria-hidden="true" />
+                <Search
+                  aria-hidden="true"
+                  className="transition-colors duration-150 ease-out group-focus-within/input-group:text-primary"
+                />
               </InputGroupAddon>
               <InputGroupInput
+                ref={inputRef}
                 id="query"
                 name="query"
                 type="search"
                 autoComplete="off"
                 enterKeyHint="search"
                 placeholder="Search universities, cities, or countries…"
-                value={query || ""}
+                value={query}
                 onChange={handleSearch}
+                className="[&::-webkit-search-cancel-button]:hidden"
               />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  size="icon-xs"
+                  aria-label="Clear search"
+                  aria-hidden={!query}
+                  tabIndex={query ? 0 : -1}
+                  onClick={handleClearSearch}
+                  className={cn(
+                    "transition-[opacity,transform,background-color] duration-150 ease-out",
+                    query
+                      ? "scale-100 opacity-100"
+                      : "pointer-events-none scale-95 opacity-0",
+                  )}
+                >
+                  <X aria-hidden="true" />
+                </InputGroupButton>
+              </InputGroupAddon>
             </InputGroup>
           </Field>
 
@@ -120,7 +167,7 @@ export function SearchForm() {
             <Select
               name="sortBy"
               items={sortOptions}
-              value={sortBy || null}
+              value={sortBy ?? null}
               onValueChange={handleSort}
             >
               <SelectTrigger id="sortBy" className="w-full">
@@ -146,28 +193,44 @@ export function SearchForm() {
           {/* Search Button */}
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isFetching}
             className="w-full sm:w-auto"
           >
-            {isSubmitting ? (
-              <>
-                <Spinner data-icon="inline-start" />
+            <span className="grid items-center">
+              <span
+                className={cn(
+                  "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-150 ease-out",
+                  isSubmitting || isFetching
+                    ? "invisible opacity-0"
+                    : "visible opacity-100",
+                )}
+              >
+                Search
+              </span>
+              <span
+                aria-hidden={!(isSubmitting || isFetching)}
+                className={cn(
+                  "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-150 ease-out",
+                  isSubmitting || isFetching
+                    ? "visible opacity-100"
+                    : "invisible opacity-0",
+                )}
+              >
+                <Spinner aria-hidden="true" />
                 Searching…
-              </>
-            ) : (
-              "Search"
-            )}
+              </span>
+            </span>
           </Button>
         </FieldGroup>
       </form>
 
-      {/* Loading State */}
+      {/* Loading State (only when no cached data yet) */}
       {isLoading && <SearchFormSkeleton />}
 
       {/* Error State */}
       {isError && (
-        <Alert variant="destructive">
-          <AlertCircle />
+        <Alert variant="destructive" aria-live="polite">
+          <AlertCircle aria-hidden="true" />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>
             An error occurred while fetching results. Please try again.
@@ -182,7 +245,7 @@ export function SearchForm() {
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <Search />
+                <Search aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No universities found</EmptyTitle>
               <EmptyDescription>
@@ -190,6 +253,17 @@ export function SearchForm() {
                 your search or adjusting your filters.
               </EmptyDescription>
             </EmptyHeader>
+            {hasActiveFilters && (
+              <EmptyContent>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleClearAll}
+                >
+                  Clear filters
+                </Button>
+              </EmptyContent>
+            )}
           </Empty>
         )}
 
@@ -213,10 +287,14 @@ export function SearchForm() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() =>
+                    void setSearchState({
+                      page: safePage <= 2 ? null : safePage - 1,
+                    })
+                  }
                   disabled={safePage <= 1}
                 >
-                  <ChevronLeft data-icon="inline-start" />
+                  <ChevronLeft data-icon="inline-start" aria-hidden="true" />
                   Previous
                 </Button>
                 <span className="text-sm text-muted-foreground tabular-nums">
@@ -225,11 +303,15 @@ export function SearchForm() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() =>
+                    void setSearchState({
+                      page: Math.min(totalPages, safePage + 1),
+                    })
+                  }
                   disabled={safePage >= totalPages}
                 >
                   Next
-                  <ChevronRight data-icon="inline-end" />
+                  <ChevronRight data-icon="inline-end" aria-hidden="true" />
                 </Button>
               </div>
             </div>

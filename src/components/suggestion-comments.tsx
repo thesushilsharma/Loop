@@ -1,5 +1,6 @@
 "use client";
 
+import { useForm } from "@tanstack/react-form";
 import {
   AlertCircle,
   ChevronDown,
@@ -9,7 +10,8 @@ import {
   Edit,
   MessageSquare,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,12 +29,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useSuggestionComments } from "@/hooks/useSuggestionComments";
 import { authClient } from "@/lib/auth/client";
+import { toFieldErrors } from "@/lib/form-utils";
 import {
   cn,
   formatCount,
@@ -42,6 +50,17 @@ import {
 
 const PAGE_SIZE = 20;
 const MAX_COMMENT_LENGTH = 1000;
+
+const commentFormSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "Comment cannot be empty")
+    .max(
+      MAX_COMMENT_LENGTH,
+      `Comment must be ${MAX_COMMENT_LENGTH} characters or less`,
+    ),
+});
 
 interface SuggestionCommentsProps {
   postId: number;
@@ -57,37 +76,37 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
     deleteComment,
     voteComment,
   } = useSuggestionComments(postId);
-  const [newComment, setNewComment] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editContent, setEditContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const { data: session } = authClient.useSession();
   const user = session?.user ?? null;
 
-  const handleSubmitComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newComment.trim()) return;
+  const form = useForm({
+    defaultValues: {
+      content: "",
+    },
+    validators: {
+      onSubmit: commentFormSchema,
+    },
+    onSubmit: async ({ value }) => {
+      setActionError(null);
 
-    setSubmitting(true);
-    setActionError(null);
+      const formData = new FormData();
+      formData.append("postId", postId.toString());
+      formData.append("content", value.content.trim());
 
-    const formData = new FormData();
-    formData.append("postId", postId.toString());
-    formData.append("content", newComment);
+      const result = await createComment(formData);
 
-    const result = await createComment(formData);
-
-    if (result.error) {
-      setActionError(result.error);
-    } else {
-      setNewComment("");
-    }
-
-    setSubmitting(false);
-  };
+      if (result.error) {
+        setActionError(result.error);
+      } else {
+        form.reset();
+      }
+    },
+  });
 
   const handleStartEdit = (commentId: number, content: string) => {
     setEditingId(commentId);
@@ -159,46 +178,79 @@ export function SuggestionComments({ postId }: SuggestionCommentsProps) {
       <div className="flex flex-col gap-4">
         <h2 className="text-xl font-bold tracking-tight">Comments</h2>
 
-        <form onSubmit={handleSubmitComment}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
+        >
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="new-comment" className="sr-only">
-                Add a comment
-              </FieldLabel>
-              <Textarea
-                id="new-comment"
-                ref={commentInputRef}
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Add a comment…"
-                rows={3}
-                maxLength={MAX_COMMENT_LENGTH}
-                disabled={submitting}
-              />
-            </Field>
+            <form.Field name="content">
+              {(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched && !field.state.meta.isValid;
 
-            {actionError && (
-              <Alert variant="destructive" aria-live="polite">
-                <AlertCircle aria-hidden="true" />
-                <AlertDescription>{actionError}</AlertDescription>
-              </Alert>
-            )}
-
-            <div className="flex items-center justify-between gap-4">
-              <Button type="submit" disabled={submitting || !newComment.trim()}>
-                {submitting ? (
+                return (
                   <>
-                    <Spinner data-icon="inline-start" />
-                    Posting…
+                    <Field data-invalid={isInvalid || undefined}>
+                      <FieldLabel htmlFor="new-comment" className="sr-only">
+                        Add a comment
+                      </FieldLabel>
+                      <form.Subscribe selector={(state) => state.isSubmitting}>
+                        {(isSubmitting) => (
+                          <Textarea
+                            id="new-comment"
+                            name={field.name}
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(event) =>
+                              field.handleChange(event.target.value)
+                            }
+                            placeholder="Add a comment…"
+                            rows={3}
+                            maxLength={MAX_COMMENT_LENGTH}
+                            disabled={isSubmitting}
+                            aria-invalid={isInvalid}
+                          />
+                        )}
+                      </form.Subscribe>
+                      {isInvalid && (
+                        <FieldError
+                          errors={toFieldErrors(field.state.meta.errors)}
+                        />
+                      )}
+                    </Field>
+
+                    {actionError && (
+                      <Alert variant="destructive" aria-live="polite">
+                        <AlertCircle aria-hidden="true" />
+                        <AlertDescription>{actionError}</AlertDescription>
+                      </Alert>
+                    )}
+
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(isSubmitting) => (
+                        <div className="flex items-center justify-between gap-4">
+                          <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? (
+                              <>
+                                <Spinner data-icon="inline-start" />
+                                Posting…
+                              </>
+                            ) : (
+                              "Post Comment"
+                            )}
+                          </Button>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {field.state.value.length}/{MAX_COMMENT_LENGTH}
+                          </span>
+                        </div>
+                      )}
+                    </form.Subscribe>
                   </>
-                ) : (
-                  "Post Comment"
-                )}
-              </Button>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {newComment.length}/{MAX_COMMENT_LENGTH}
-              </span>
-            </div>
+                );
+              }}
+            </form.Field>
           </FieldGroup>
         </form>
       </div>

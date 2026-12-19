@@ -1,8 +1,9 @@
 "use client";
 
 import { ArrowRight, Search, X } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import Form from "next/form";
+import { useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
@@ -14,12 +15,48 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
+function HeroSearchSubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <Button
+      type="submit"
+      size="lg"
+      disabled={pending}
+      className="group/explore w-full shrink-0 sm:w-auto"
+    >
+      <span className="grid items-center">
+        <span
+          className={cn(
+            "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-150 ease-out",
+            pending ? "invisible opacity-0" : "visible opacity-100",
+          )}
+        >
+          <span>Explore Now</span>
+          <ArrowRight
+            data-icon="inline-end"
+            aria-hidden="true"
+            className="transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover/explore:translate-x-0.5"
+          />
+        </span>
+        <span
+          aria-hidden={!pending}
+          className={cn(
+            "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-150 ease-out",
+            pending ? "visible opacity-100" : "invisible opacity-0",
+          )}
+        >
+          <Spinner aria-hidden="true" />
+          <span>Searching…</span>
+        </span>
+      </span>
+    </Button>
+  );
+}
+
 export function HeroSearchBox() {
-  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [isPending, startTransition] = useTransition();
-
   const hasQuery = query.length > 0;
 
   const handleClear = () => {
@@ -27,25 +64,8 @@ export function HeroSearchBox() {
     inputRef.current?.focus();
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = query.trim();
-    const target = trimmed
-      ? `/account/uni?query=${encodeURIComponent(trimmed)}`
-      : "/account/uni";
-
-    startTransition(() => {
-      router.push(target);
-    });
-  };
-
   return (
-    <form
-      action="/account/uni"
-      method="GET"
-      onSubmit={handleSubmit}
-      className="w-full max-w-xl"
-    >
+    <Form action="/account/uni" className="w-full max-w-xl">
       <FieldGroup className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <Field className="flex-1">
           <FieldLabel htmlFor="hero-uni-search" className="sr-only">
@@ -90,39 +110,8 @@ export function HeroSearchBox() {
           </InputGroup>
         </Field>
 
-        <Button
-          type="submit"
-          size="lg"
-          disabled={isPending}
-          className="group/explore w-full shrink-0 sm:w-auto"
-        >
-          <span className="grid items-center">
-            <span
-              className={cn(
-                "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-150 ease-out",
-                isPending ? "invisible opacity-0" : "visible opacity-100",
-              )}
-            >
-              <span>Explore Now</span>
-              <ArrowRight
-                data-icon="inline-end"
-                aria-hidden="true"
-                className="transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover/explore:translate-x-0.5"
-              />
-            </span>
-            <span
-              aria-hidden={!isPending}
-              className={cn(
-                "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-150 ease-out",
-                isPending ? "visible opacity-100" : "invisible opacity-0",
-              )}
-            >
-              <Spinner aria-hidden="true" />
-              <span>Searching…</span>
-            </span>
-          </span>
-        </Button>
+        <HeroSearchSubmitButton />
       </FieldGroup>
-    </form>
+    </Form>
   );
 }

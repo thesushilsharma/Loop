@@ -1,11 +1,10 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Star } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useState } from "react";
 import { z } from "zod";
 import { submitReview } from "@/app/actions/reviews";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -33,6 +32,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth/client";
+import { toFieldErrors } from "@/lib/form-utils";
 import { cn } from "@/lib/utils";
 
 const reviewSchema = z.object({
@@ -43,8 +43,6 @@ const reviewSchema = z.object({
     .min(1, "Review content cannot be empty")
     .max(2000, "Review must be 2000 characters or less"),
 });
-
-type ReviewFormValues = z.infer<typeof reviewSchema>;
 
 type ReviewFormResult = {
   success: boolean;
@@ -65,50 +63,42 @@ export function ReviewForm({ universityId }: { universityId: string }) {
   const user = session?.user ?? null;
   const queryClient = useQueryClient();
   const [hoverRating, setHoverRating] = useState(0);
-  const [isTransitionPending, startTransition] = useTransition();
+  const [submitResult, setSubmitResult] = useState<ReviewFormResult | null>(
+    null,
+  );
 
-  const initialState: ReviewFormResult = { success: false, message: "" };
-
-  const [formState, formAction, isActionPending] = useActionState<
-    ReviewFormResult,
-    FormData
-  >(submitReview, initialState);
-
-  const isPending = isActionPending || isTransitionPending;
-
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<ReviewFormValues>({
-    resolver: zodResolver(reviewSchema),
+  const form = useForm({
     defaultValues: {
       rating: 0,
       content: "",
     },
+    validators: {
+      onSubmit: reviewSchema,
+    },
+    onSubmit: async ({ value }) => {
+      if (!user) return;
+      setSubmitResult(null);
+
+      const formData = new FormData();
+      formData.append("universityId", universityId);
+      formData.append("rating", String(value.rating));
+      formData.append("content", value.content);
+
+      const result = await submitReview(
+        { success: false, message: "" },
+        formData,
+      );
+      setSubmitResult(result);
+
+      if (result.success) {
+        form.reset();
+        setHoverRating(0);
+        await queryClient.invalidateQueries({
+          queryKey: ["reviews", universityId],
+        });
+      }
+    },
   });
-
-  useEffect(() => {
-    if (formState?.success) {
-      reset({ rating: 0, content: "" });
-      queryClient.invalidateQueries({ queryKey: ["reviews", universityId] });
-    }
-  }, [formState, reset, queryClient, universityId]);
-
-  const onSubmit = (data: ReviewFormValues) => {
-    if (!user) return;
-
-    const formData = new FormData();
-    formData.append("universityId", universityId);
-    formData.append("rating", data.rating.toString());
-    formData.append("content", data.content);
-
-    startTransition(() => {
-      formAction(formData);
-    });
-  };
 
   if (!user) {
     return (
@@ -138,124 +128,168 @@ export function ReviewForm({ universityId }: { universityId: string }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
+        >
           <FieldGroup>
-            <Field data-invalid={!!errors.rating || undefined}>
-              <FieldLabel id="review-rating-label">Rating</FieldLabel>
-              <Controller
-                name="rating"
-                control={control}
-                render={({ field }) => {
-                  const displayRating = hoverRating || field.value;
-                  return (
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <fieldset
-                        aria-labelledby="review-rating-label"
-                        aria-invalid={!!errors.rating}
-                        className="m-0 flex items-center gap-1 border-0 p-0"
-                        onMouseLeave={() => setHoverRating(0)}
-                      >
-                        {[1, 2, 3, 4, 5].map((star) => {
-                          const isSelected = field.value === star;
-                          const isFilled = star <= displayRating;
-                          return (
-                            <label
-                              key={star}
-                              onMouseEnter={() => setHoverRating(star)}
-                              className={cn(
-                                "cursor-pointer rounded-md p-1.5 transition-transform duration-150 ease-[var(--ease-out)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring active:scale-95",
-                                isPending
-                                  ? "pointer-events-none opacity-50"
-                                  : "hover:scale-110",
-                              )}
-                            >
-                              <input
-                                type="radio"
-                                name={field.name}
-                                value={star}
-                                checked={isSelected}
-                                disabled={isPending}
-                                onChange={() => field.onChange(star)}
-                                aria-label={`${star} ${star === 1 ? "star" : "stars"} — ${RATING_LABELS[star]}`}
-                                className="sr-only"
-                              />
-                              <Star
-                                aria-hidden="true"
-                                className={cn(
-                                  "size-6 transition-colors duration-150",
-                                  isFilled
-                                    ? "fill-warning text-warning"
-                                    : "text-muted-foreground/35",
-                                )}
-                              />
-                            </label>
-                          );
-                        })}
-                      </fieldset>
-                      <span
-                        aria-live="polite"
-                        className={cn(
-                          "text-sm font-medium tabular-nums",
-                          displayRating > 0
-                            ? "text-foreground"
-                            : "text-muted-foreground",
-                        )}
-                      >
-                        {displayRating > 0
-                          ? `${displayRating}/5 — ${RATING_LABELS[displayRating]}`
-                          : "Select 1 to 5 stars"}
+            <form.Field name="rating">
+              {(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched && !field.state.meta.isValid;
+                const displayRating = hoverRating || field.state.value;
+
+                return (
+                  <Field data-invalid={isInvalid || undefined}>
+                    <FieldLabel id="review-rating-label">Rating</FieldLabel>
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(isSubmitting) => (
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <fieldset
+                            aria-labelledby="review-rating-label"
+                            aria-invalid={isInvalid}
+                            className="m-0 flex items-center gap-1 border-0 p-0"
+                            onMouseLeave={() => setHoverRating(0)}
+                          >
+                            {[1, 2, 3, 4, 5].map((star) => {
+                              const isSelected = field.state.value === star;
+                              const isFilled = star <= displayRating;
+                              return (
+                                <label
+                                  key={star}
+                                  onMouseEnter={() => setHoverRating(star)}
+                                  className={cn(
+                                    "cursor-pointer rounded-md p-1.5 transition-transform duration-150 ease-[var(--ease-out)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring active:scale-95",
+                                    isSubmitting
+                                      ? "pointer-events-none opacity-50"
+                                      : "hover:scale-110",
+                                  )}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={field.name}
+                                    value={star}
+                                    checked={isSelected}
+                                    disabled={isSubmitting}
+                                    onBlur={field.handleBlur}
+                                    onChange={() => field.handleChange(star)}
+                                    aria-label={`${star} ${star === 1 ? "star" : "stars"} — ${RATING_LABELS[star]}`}
+                                    className="sr-only"
+                                  />
+                                  <Star
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "size-6 transition-colors duration-150",
+                                      isFilled
+                                        ? "fill-warning text-warning"
+                                        : "text-muted-foreground/35",
+                                    )}
+                                  />
+                                </label>
+                              );
+                            })}
+                          </fieldset>
+                          <span
+                            aria-live="polite"
+                            className={cn(
+                              "text-sm font-medium tabular-nums",
+                              displayRating > 0
+                                ? "text-foreground"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            {displayRating > 0
+                              ? `${displayRating}/5 — ${RATING_LABELS[displayRating]}`
+                              : "Select 1 to 5 stars"}
+                          </span>
+                        </div>
+                      )}
+                    </form.Subscribe>
+                    {isInvalid && (
+                      <FieldError
+                        errors={toFieldErrors(field.state.meta.errors)}
+                      />
+                    )}
+                  </Field>
+                );
+              }}
+            </form.Field>
+
+            <form.Field name="content">
+              {(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched && !field.state.meta.isValid;
+
+                return (
+                  <Field data-invalid={isInvalid || undefined}>
+                    <FieldLabel htmlFor="review-content">Review</FieldLabel>
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(isSubmitting) => (
+                        <Textarea
+                          id="review-content"
+                          name={field.name}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) =>
+                            field.handleChange(event.target.value)
+                          }
+                          rows={4}
+                          maxLength={2000}
+                          placeholder="Share your experience…"
+                          disabled={isSubmitting}
+                          aria-invalid={isInvalid}
+                        />
+                      )}
+                    </form.Subscribe>
+                    <div className="flex items-center justify-between gap-2">
+                      {isInvalid ? (
+                        <FieldError
+                          errors={toFieldErrors(field.state.meta.errors)}
+                        />
+                      ) : (
+                        <span />
+                      )}
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {field.state.value.length}/2000
                       </span>
                     </div>
-                  );
-                }}
-              />
-              <FieldError
-                errors={errors.rating ? [errors.rating] : undefined}
-              />
-            </Field>
+                  </Field>
+                );
+              }}
+            </form.Field>
 
-            <Field data-invalid={!!errors.content || undefined}>
-              <FieldLabel htmlFor="review-content">Review</FieldLabel>
-              <Textarea
-                id="review-content"
-                {...register("content")}
-                rows={4}
-                maxLength={2000}
-                placeholder="Share your experience…"
-                disabled={isPending}
-                aria-invalid={!!errors.content}
-              />
-              <FieldError
-                errors={errors.content ? [errors.content] : undefined}
-              />
-            </Field>
-
-            {formState?.error && (
+            {submitResult?.error && (
               <Alert variant="destructive" aria-live="polite">
                 <AlertCircle aria-hidden="true" />
-                <AlertDescription>{formState.error}</AlertDescription>
+                <AlertDescription>{submitResult.error}</AlertDescription>
               </Alert>
             )}
 
-            {formState?.success && formState.message && (
+            {submitResult?.success && submitResult.message && (
               <Alert aria-live="polite">
                 <CheckCircle2 className="text-success" aria-hidden="true" />
-                <AlertDescription>{formState.message}</AlertDescription>
+                <AlertDescription>{submitResult.message}</AlertDescription>
               </Alert>
             )}
 
-            <div>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? (
-                  <>
-                    <Spinner data-icon="inline-start" />
-                    Submitting…
-                  </>
-                ) : (
-                  "Submit Review"
-                )}
-              </Button>
-            </div>
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
+                <div>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? (
+                      <>
+                        <Spinner data-icon="inline-start" />
+                        Submitting…
+                      </>
+                    ) : (
+                      "Submit Review"
+                    )}
+                  </Button>
+                </div>
+              )}
+            </form.Subscribe>
           </FieldGroup>
         </form>
       </CardContent>

@@ -1,6 +1,8 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
 import {
+  ArrowUpDown,
   Award,
   Crown,
   Medal,
@@ -10,11 +12,17 @@ import {
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { throttle, useQueryStates } from "nuqs";
+import { useMemo } from "react";
 import { ReputationBadge } from "@/components/reputation-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  createDataTableColumnHelper,
+  DataTable,
+  type dataTableFeatures,
+} from "@/components/ui/data-table";
 import {
   Empty,
   EmptyContent,
@@ -26,9 +34,17 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { LeaderboardContributor } from "@/drizzle/queries/leaderboard";
 import { splitUserName } from "@/lib/auth/types";
+import {
+  type LeaderboardCategory,
+  leaderboardSearchParams,
+} from "@/lib/search-params";
 import { formatCount, getInitials } from "@/lib/utils";
 
-type LeaderboardCategory = "reputation" | "reviews" | "posts" | "comments";
+interface RankedContributor extends LeaderboardContributor {
+  rank: number;
+  metricValue: number;
+  isSelf: boolean;
+}
 
 function splitForInitials(name: string): string {
   const { firstName, lastName } = splitUserName(name);
@@ -54,13 +70,13 @@ function getMetricValue(
 function getMetricLabel(category: LeaderboardCategory): string {
   switch (category) {
     case "reviews":
-      return "reviews";
+      return "Reviews";
     case "posts":
-      return "suggestions";
+      return "Suggestions";
     case "comments":
-      return "comments";
+      return "Comments";
     default:
-      return "points";
+      return "Points";
   }
 }
 
@@ -93,6 +109,8 @@ function RankBadge({ index }: { index: number }) {
   );
 }
 
+const columnHelper = createDataTableColumnHelper<RankedContributor>();
+
 export function LeaderboardView({
   contributors,
   currentUserId,
@@ -100,13 +118,128 @@ export function LeaderboardView({
   contributors: LeaderboardContributor[];
   currentUserId: string;
 }) {
-  const [category, setCategory] = useState<LeaderboardCategory>("reputation");
+  const [{ tab: category, filter }, setLeaderboardParams] = useQueryStates(
+    leaderboardSearchParams,
+  );
 
-  const ranked = useMemo(() => {
-    return [...contributors].sort(
-      (a, b) => getMetricValue(b, category) - getMetricValue(a, category),
-    );
-  }, [contributors, category]);
+  const ranked = useMemo<RankedContributor[]>(() => {
+    return [...contributors]
+      .sort((a, b) => getMetricValue(b, category) - getMetricValue(a, category))
+      .map((contributor, index) => ({
+        ...contributor,
+        rank: index + 1,
+        metricValue: getMetricValue(contributor, category),
+        isSelf: contributor.authId === currentUserId,
+      }));
+  }, [contributors, category, currentUserId]);
+
+  const metricLabel = getMetricLabel(category);
+
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor("rank", {
+          header: ({ column }) => (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-ml-2"
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
+            >
+              Rank
+              <ArrowUpDown data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          ),
+          cell: ({ row }) => <RankBadge index={row.original.rank - 1} />,
+        }),
+        columnHelper.accessor("name", {
+          header: ({ column }) => (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-ml-2"
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
+            >
+              Contributor
+              <ArrowUpDown data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          ),
+          cell: ({ row }) => {
+            const contributor = row.original;
+            return (
+              <div className="flex min-w-0 items-center gap-3">
+                <Avatar className="size-9 shrink-0">
+                  <AvatarFallback>
+                    {splitForInitials(contributor.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p
+                    dir="auto"
+                    className="truncate text-sm font-medium text-foreground"
+                  >
+                    {contributor.name}
+                    {contributor.isSelf && (
+                      <span className="ml-1.5 text-xs font-normal text-primary">
+                        (You)
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-xs capitalize text-muted-foreground sm:hidden">
+                    {contributor.reputationLevel}
+                  </p>
+                </div>
+              </div>
+            );
+          },
+        }),
+        columnHelper.accessor("reputationLevel", {
+          header: () => <span className="hidden sm:inline">Tier</span>,
+          cell: ({ row }) => (
+            <div className="hidden sm:block">
+              <ReputationBadge
+                level={row.original.reputationLevel}
+                points={row.original.reputationPoints}
+                showPoints={false}
+                size="sm"
+              />
+            </div>
+          ),
+        }),
+        columnHelper.accessor("metricValue", {
+          header: ({ column }) => (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="-mr-2"
+                onClick={() =>
+                  column.toggleSorting(column.getIsSorted() === "asc")
+                }
+              >
+                {metricLabel}
+                <ArrowUpDown data-icon="inline-end" aria-hidden="true" />
+              </Button>
+            </div>
+          ),
+          cell: ({ row }) => (
+            <div className="text-right text-sm font-semibold text-primary tabular-nums">
+              {formatCount(row.original.metricValue)}
+            </div>
+          ),
+        }),
+      ]) as ReadonlyArray<
+        ColumnDef<typeof dataTableFeatures, RankedContributor, unknown>
+      >,
+    [metricLabel],
+  );
 
   const topThree = ranked.length >= 3 ? [ranked[1], ranked[0], ranked[2]] : [];
 
@@ -131,7 +264,12 @@ export function LeaderboardView({
           value={category}
           onValueChange={(value) => {
             if (typeof value === "string") {
-              setCategory(value as LeaderboardCategory);
+              void setLeaderboardParams({
+                tab:
+                  value === "reputation"
+                    ? null
+                    : (value as LeaderboardCategory),
+              });
             }
           }}
         >
@@ -183,7 +321,6 @@ export function LeaderboardView({
               {topThree.map((contributor, idx) => {
                 const rankOrder = idx === 0 ? 1 : idx === 1 ? 0 : 2;
                 const isFirst = rankOrder === 0;
-                const metric = getMetricValue(contributor, category);
 
                 return (
                   <Card
@@ -219,7 +356,8 @@ export function LeaderboardView({
                           {contributor.name}
                         </p>
                         <p className="text-xs text-muted-foreground tabular-nums">
-                          {formatCount(metric)} {getMetricLabel(category)}
+                          {formatCount(contributor.metricValue)}{" "}
+                          {metricLabel.toLowerCase()}
                         </p>
                       </div>
                     </CardContent>
@@ -229,83 +367,29 @@ export function LeaderboardView({
             </div>
           )}
 
-          {/* Full Standings Table */}
+          {/* Full Standings DataTable */}
           <Card>
             <CardHeader className="border-b">
               <CardTitle className="text-base">Standings</CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="border-b bg-muted/40 text-xs font-semibold text-muted-foreground uppercase">
-                      <th className="px-4 py-3 sm:px-6">Rank</th>
-                      <th className="px-4 py-3 sm:px-6">Contributor</th>
-                      <th className="hidden px-4 py-3 sm:table-cell sm:px-6">
-                        Tier
-                      </th>
-                      <th className="px-4 py-3 text-right sm:px-6">
-                        {getMetricLabel(category)}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {ranked.map((contributor, index) => {
-                      const isSelf = contributor.authId === currentUserId;
-                      return (
-                        <tr
-                          key={contributor.id}
-                          className={
-                            isSelf
-                              ? "bg-accent/50 transition-colors"
-                              : "transition-colors hover:bg-muted/30"
-                          }
-                        >
-                          <td className="px-4 py-3.5 sm:px-6">
-                            <RankBadge index={index} />
-                          </td>
-                          <td className="px-4 py-3.5 sm:px-6">
-                            <div className="flex min-w-0 items-center gap-3">
-                              <Avatar className="size-9 shrink-0">
-                                <AvatarFallback>
-                                  {splitForInitials(contributor.name)}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="min-w-0">
-                                <p
-                                  dir="auto"
-                                  className="truncate text-sm font-medium text-foreground"
-                                >
-                                  {contributor.name}
-                                  {isSelf && (
-                                    <span className="ml-1.5 text-xs font-normal text-primary">
-                                      (You)
-                                    </span>
-                                  )}
-                                </p>
-                                <p className="text-xs text-muted-foreground sm:hidden">
-                                  {contributor.reputationLevel}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="hidden px-4 py-3.5 sm:table-cell sm:px-6">
-                            <ReputationBadge
-                              level={contributor.reputationLevel}
-                              points={contributor.reputationPoints}
-                              showPoints={false}
-                              size="sm"
-                            />
-                          </td>
-                          <td className="px-4 py-3.5 text-right text-sm font-semibold text-primary tabular-nums sm:px-6">
-                            {formatCount(getMetricValue(contributor, category))}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+            <CardContent className="pt-6">
+              <DataTable
+                columns={columns}
+                data={ranked}
+                filterColumnId="name"
+                filterPlaceholder="Filter contributors by name…"
+                filterValue={filter}
+                onFilterChange={(nextFilter) =>
+                  void setLeaderboardParams(
+                    { filter: nextFilter || null },
+                    { limitUrlUpdates: throttle(150) },
+                  )
+                }
+                emptyMessage="No contributors match your filter."
+                getRowClassName={(row) =>
+                  row.isSelf ? "bg-accent/50 hover:bg-accent/60" : undefined
+                }
+              />
             </CardContent>
           </Card>
         </>

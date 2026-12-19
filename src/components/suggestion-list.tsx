@@ -12,9 +12,11 @@ import {
   MessageSquare,
   Search,
   TrendingUp,
+  X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { throttle, useQueryStates } from "nuqs";
+import { useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -36,10 +38,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuggestions } from "@/hooks/useSuggestions";
 import { authClient } from "@/lib/auth/client";
+import { suggestionSearchParams } from "@/lib/search-params";
 import type { SuggestionPost } from "@/lib/types/suggestions";
 import {
   cn,
@@ -64,12 +72,12 @@ export function SuggestionList({
   const hasInitial = initialSuggestions !== undefined;
   const { suggestions, loading, error, voteSuggestion, deleteSuggestion } =
     useSuggestions(universityId, { enabled: !hasInitial });
+  const inputRef = useRef<HTMLInputElement>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [votingId, setVotingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<"latest" | "top">("latest");
-  const [page, setPage] = useState(1);
+  const [{ q: searchQuery, sort: sortBy, page }, setSuggestionSearch] =
+    useQueryStates(suggestionSearchParams);
   const { data: session } = authClient.useSession();
   const user = session?.user ?? null;
 
@@ -172,7 +180,7 @@ export function SuggestionList({
 
   const totalItems = filteredSuggestions.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
+  const safePage = Math.min(Math.max(1, page), totalPages);
   const startIdx = (safePage - 1) * PAGE_SIZE;
   const visibleSuggestions = filteredSuggestions.slice(
     startIdx,
@@ -182,33 +190,57 @@ export function SuggestionList({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
+        <InputGroup className="flex-1 bg-card transition-[border-color,box-shadow] duration-150 ease-out">
+          <InputGroupAddon>
+            <Search
+              aria-hidden="true"
+              className="transition-colors duration-150 ease-out group-focus-within/input-group:text-primary"
+            />
+          </InputGroupAddon>
+          <InputGroupInput
+            ref={inputRef}
             type="search"
             value={searchQuery}
             onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
+              const nextValue = e.target.value;
+              void setSuggestionSearch(
+                { q: nextValue || null, page: null },
+                { limitUrlUpdates: throttle(150) },
+              );
             }}
             placeholder="Search suggestions or topics…"
             aria-label="Search suggestions"
             autoComplete="off"
-            className="pl-9"
+            className="[&::-webkit-search-cancel-button]:hidden"
           />
-        </div>
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              type="button"
+              size="icon-xs"
+              aria-label="Clear search"
+              aria-hidden={!searchQuery}
+              tabIndex={searchQuery ? 0 : -1}
+              onClick={() => {
+                void setSuggestionSearch({ q: null, page: null });
+                inputRef.current?.focus();
+              }}
+              className={cn(
+                "transition-[opacity,transform,background-color] duration-150 ease-out",
+                searchQuery
+                  ? "scale-100 opacity-100"
+                  : "pointer-events-none scale-95 opacity-0",
+              )}
+            >
+              <X aria-hidden="true" />
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
         <div className="flex shrink-0 items-center gap-2">
           <Button
             type="button"
             variant={sortBy === "latest" ? "default" : "outline"}
             size="sm"
-            onClick={() => {
-              setSortBy("latest");
-              setPage(1);
-            }}
+            onClick={() => void setSuggestionSearch({ sort: null, page: null })}
           >
             <Clock data-icon="inline-start" aria-hidden="true" />
             Latest
@@ -217,10 +249,9 @@ export function SuggestionList({
             type="button"
             variant={sortBy === "top" ? "default" : "outline"}
             size="sm"
-            onClick={() => {
-              setSortBy("top");
-              setPage(1);
-            }}
+            onClick={() =>
+              void setSuggestionSearch({ sort: "top", page: null })
+            }
           >
             <TrendingUp data-icon="inline-start" aria-hidden="true" />
             Top Voted
@@ -244,8 +275,8 @@ export function SuggestionList({
               type="button"
               variant="outline"
               onClick={() => {
-                setSearchQuery("");
-                setPage(1);
+                void setSuggestionSearch({ q: null, page: null });
+                inputRef.current?.focus();
               }}
             >
               Clear search
@@ -428,7 +459,11 @@ export function SuggestionList({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() =>
+                void setSuggestionSearch({
+                  page: safePage <= 2 ? null : safePage - 1,
+                })
+              }
               disabled={safePage <= 1}
             >
               <ChevronLeft data-icon="inline-start" aria-hidden="true" />
@@ -440,7 +475,11 @@ export function SuggestionList({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() =>
+                void setSuggestionSearch({
+                  page: Math.min(totalPages, safePage + 1),
+                })
+              }
               disabled={safePage >= totalPages}
             >
               Next
