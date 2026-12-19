@@ -2,21 +2,19 @@
 
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { z } from "zod";
 import { submitReview } from "@/app/actions/reviews";
-import { TopicChipSelector } from "@/components/topic-chip-selector";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "@/components/ui/card";
+  ComposerAuthor,
+  ComposerCard,
+  ComposerStatusAlert,
+  ComposerSubmitFooter,
+  ComposerTopicField,
+} from "@/components/composer-shell";
+import { Button } from "@/components/ui/button";
+import { CardContent, CardHeader } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
@@ -30,14 +28,20 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { authClient } from "@/lib/auth/client";
-import { splitUserName } from "@/lib/auth/types";
 import { CAMPUS_TOPIC_IDS, type CampusTopicId } from "@/lib/campus-topics";
-import { toFieldErrors } from "@/lib/form-utils";
-import { SENTIMENT_TIERS } from "@/lib/sentiment-tiers";
-import { cn, getInitials } from "@/lib/utils";
+import {
+  getCharCountToneClass,
+  isSubmitShortcut,
+  toFieldErrors,
+} from "@/lib/form-utils";
+import {
+  SENTIMENT_TIER_MAP,
+  SENTIMENT_TIERS,
+  type SentimentTierId,
+} from "@/lib/sentiment-tiers";
+import { cn } from "@/lib/utils";
 
 const MAX_REVIEW_LENGTH = 2000;
 
@@ -123,11 +127,6 @@ export function ReviewForm({ universityId }: { universityId: string }) {
     );
   }
 
-  const { firstName, lastName } = splitUserName(user.name);
-  const initials = getInitials(firstName, lastName, user.email ?? undefined);
-  const authorHandle =
-    user.email?.split("@")[0] || user.name?.trim() || "student";
-
   return (
     <section
       aria-labelledby="write-review-heading"
@@ -146,31 +145,17 @@ export function ReviewForm({ universityId }: { universityId: string }) {
           void form.handleSubmit();
         }}
       >
-        <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="flex flex-col gap-3 border-b border-border/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <Avatar className="size-8 shrink-0">
-                <AvatarImage
-                  src={user.image ?? undefined}
-                  alt={user.name || authorHandle}
-                  referrerPolicy="no-referrer"
-                />
-                <AvatarFallback className="text-xs font-semibold">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <span
-                dir="auto"
-                className="min-w-0 truncate text-sm font-medium text-foreground"
-              >
-                @{authorHandle}
-              </span>
-            </div>
+        <ComposerCard className="focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
+          <CardHeader className="flex flex-col gap-3 border-b border-border/60 bg-muted/25 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <ComposerAuthor user={user} />
 
             <form.Field name="rating">
               {(field) => {
                 const isInvalid =
                   field.state.meta.isTouched && !field.state.meta.isValid;
+                const selectedTier = SENTIMENT_TIERS.find(
+                  (tier) => tier.ratingValue === field.state.value,
+                );
 
                 return (
                   <Field
@@ -182,44 +167,60 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                     </FieldLabel>
                     <form.Subscribe selector={(state) => state.isSubmitting}>
                       {(isSubmitting) => (
-                        <fieldset
+                        <ToggleGroup
                           aria-labelledby="review-verdict-label"
                           aria-invalid={isInvalid}
-                          className="m-0 grid w-full grid-cols-2 items-center gap-1 rounded-2xl border border-border/80 bg-muted/40 p-1 sm:inline-flex sm:w-auto sm:flex-nowrap sm:rounded-full"
+                          variant="plain"
+                          multiple={false}
+                          disabled={isSubmitting}
+                          value={selectedTier ? [selectedTier.id] : []}
+                          onValueChange={(nextValues) => {
+                            if (submitResult) setSubmitResult(null);
+                            const nextId = nextValues[0] as
+                              | SentimentTierId
+                              | undefined;
+                            field.handleChange(
+                              nextId
+                                ? SENTIMENT_TIER_MAP[nextId].ratingValue
+                                : 0,
+                            );
+                          }}
+                          className={cn(
+                            "grid w-full grid-cols-2 items-center gap-1 rounded-2xl border border-border/80 bg-background/90 p-1 shadow-2xs transition-[border-color,box-shadow] duration-150 ease-out sm:inline-flex sm:w-auto sm:flex-nowrap sm:rounded-full",
+                            isInvalid &&
+                              "border-destructive/60 ring-3 ring-destructive/15",
+                          )}
                         >
                           {SENTIMENT_TIERS.map((tier) => {
-                            const isSelected =
-                              field.state.value === tier.ratingValue;
+                            const isSelected = selectedTier?.id === tier.id;
 
                             return (
-                              <label
+                              <ToggleGroupItem
                                 key={tier.id}
+                                value={tier.id}
+                                size="sm"
+                                onBlur={field.handleBlur}
                                 className={cn(
-                                  "flex-1 cursor-pointer rounded-full px-3 py-1 text-center text-xs font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 ease-out select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring active:scale-[0.97] sm:flex-none",
+                                  "flex-1 justify-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap sm:flex-none",
                                   isSelected
                                     ? tier.pillActiveClass
-                                    : "text-muted-foreground hover:text-foreground",
-                                  isSubmitting &&
-                                    "pointer-events-none opacity-50",
+                                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                                 )}
                               >
-                                <input
-                                  type="radio"
-                                  name={field.name}
-                                  value={tier.ratingValue}
-                                  checked={isSelected}
-                                  disabled={isSubmitting}
-                                  onBlur={field.handleBlur}
-                                  onChange={() =>
-                                    field.handleChange(tier.ratingValue)
-                                  }
-                                  className="sr-only"
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    "size-1.5 shrink-0 rounded-full transition-colors duration-150 ease-out",
+                                    isSelected
+                                      ? "bg-current opacity-90"
+                                      : tier.dotClass,
+                                  )}
                                 />
-                                {tier.label}
-                              </label>
+                                <span>{tier.label}</span>
+                              </ToggleGroupItem>
                             );
                           })}
-                        </fieldset>
+                        </ToggleGroup>
                       )}
                     </form.Subscribe>
                   </Field>
@@ -228,43 +229,54 @@ export function ReviewForm({ universityId }: { universityId: string }) {
             </form.Field>
           </CardHeader>
 
-          <CardContent className="px-5 py-3">
-            <FieldGroup className="gap-2">
+          <CardContent className="px-5 py-3.5">
+            <FieldGroup className="gap-3">
               <form.Field name="content">
                 {(field) => {
                   const isInvalid =
                     field.state.meta.isTouched && !field.state.meta.isValid;
 
                   return (
-                    <Field data-invalid={isInvalid || undefined}>
+                    <Field
+                      data-invalid={isInvalid || undefined}
+                      className="gap-1.5"
+                    >
                       <FieldLabel htmlFor="review-content" className="sr-only">
                         Review details
                       </FieldLabel>
                       <form.Subscribe selector={(state) => state.isSubmitting}>
                         {(isSubmitting) => (
-                          <Textarea
+                          <textarea
                             id="review-content"
                             name={field.name}
                             value={field.state.value}
                             onBlur={field.handleBlur}
-                            onChange={(event) =>
-                              field.handleChange(event.target.value)
-                            }
+                            onChange={(event) => {
+                              if (submitResult) setSubmitResult(null);
+                              field.handleChange(event.target.value);
+                            }}
+                            onKeyDown={(event) => {
+                              if (isSubmitShortcut(event) && !isSubmitting) {
+                                event.preventDefault();
+                                void form.handleSubmit();
+                              }
+                            }}
                             rows={3}
                             maxLength={MAX_REVIEW_LENGTH}
                             placeholder="Write your review here…"
                             disabled={isSubmitting}
                             aria-invalid={isInvalid}
-                            className="min-h-20 resize-none border-0 bg-transparent px-0 py-1 shadow-none focus-visible:ring-0"
+                            className="flex min-h-24 w-full resize-none bg-transparent px-0 py-1 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
                           />
                         )}
                       </form.Subscribe>
                       <form.Subscribe
                         selector={(state) => ({
                           ratingMeta: state.fieldMeta.rating,
+                          ratingValue: state.values.rating,
                         })}
                       >
-                        {({ ratingMeta }) => {
+                        {({ ratingMeta, ratingValue }) => {
                           const isRatingInvalid =
                             ratingMeta?.isTouched && !ratingMeta?.isValid;
                           const activeErrors = isInvalid
@@ -272,6 +284,9 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                             : isRatingInvalid
                               ? toFieldErrors(ratingMeta?.errors)
                               : null;
+                          const selectedTier = SENTIMENT_TIERS.find(
+                            (tier) => tier.ratingValue === ratingValue,
+                          );
 
                           return (
                             <div className="flex min-h-5 items-center justify-between gap-3">
@@ -280,12 +295,34 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                                   errors={activeErrors}
                                   className="text-xs leading-5"
                                 />
+                              ) : selectedTier ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs leading-5 text-muted-foreground transition-colors duration-150 ease-out">
+                                  <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "size-1.5 shrink-0 rounded-full",
+                                      selectedTier.dotClass,
+                                    )}
+                                  />
+                                  <span className="font-medium text-foreground">
+                                    {selectedTier.label}
+                                  </span>
+                                  <span>— share what stood out.</span>
+                                </span>
                               ) : (
                                 <span className="text-xs leading-5 text-muted-foreground">
                                   Pick a verdict & share details.
                                 </span>
                               )}
-                              <span className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">
+                              <span
+                                className={cn(
+                                  "shrink-0 text-xs leading-5 tabular-nums transition-colors duration-150 ease-out",
+                                  getCharCountToneClass(
+                                    field.state.value.length,
+                                    MAX_REVIEW_LENGTH,
+                                  ),
+                                )}
+                              >
                                 {field.state.value.length}/{MAX_REVIEW_LENGTH}
                               </span>
                             </div>
@@ -299,77 +336,48 @@ export function ReviewForm({ universityId }: { universityId: string }) {
 
               <form.Field name="topic">
                 {(field) => (
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Topic (optional)
-                    </span>
-                    <form.Subscribe selector={(state) => state.isSubmitting}>
-                      {(isSubmitting) => (
-                        <TopicChipSelector
-                          label="Review topic"
-                          selectedTopic={field.state.value}
-                          onSelectTopic={(topic) => field.handleChange(topic)}
-                          disabled={isSubmitting}
-                        />
-                      )}
-                    </form.Subscribe>
-                  </div>
+                  <form.Subscribe selector={(state) => state.isSubmitting}>
+                    {(isSubmitting) => (
+                      <ComposerTopicField
+                        label="Review topic"
+                        selectedTopic={field.state.value}
+                        onSelectTopic={(topic) => {
+                          if (submitResult) setSubmitResult(null);
+                          field.handleChange(topic);
+                        }}
+                        disabled={isSubmitting}
+                      />
+                    )}
+                  </form.Subscribe>
                 )}
               </form.Field>
 
               {submitResult?.error && (
-                <Alert variant="destructive" aria-live="polite">
-                  <AlertCircle aria-hidden="true" />
-                  <AlertDescription>{submitResult.error}</AlertDescription>
-                </Alert>
+                <ComposerStatusAlert
+                  variant="error"
+                  message={submitResult.error}
+                />
               )}
 
               {submitResult?.success && submitResult.message && (
-                <Alert aria-live="polite">
-                  <CheckCircle2 className="text-success" aria-hidden="true" />
-                  <AlertDescription>{submitResult.message}</AlertDescription>
-                </Alert>
+                <ComposerStatusAlert
+                  variant="success"
+                  message={submitResult.message}
+                />
               )}
             </FieldGroup>
           </CardContent>
 
-          <CardFooter className="justify-end border-t border-border/60 bg-muted/20 px-5 py-3">
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(isSubmitting) => (
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="rounded-full"
-                >
-                  <span className="grid items-center">
-                    <span
-                      className={cn(
-                        "col-start-1 row-start-1 inline-flex items-center justify-center transition-opacity duration-150 ease-out",
-                        isSubmitting
-                          ? "invisible opacity-0"
-                          : "visible opacity-100",
-                      )}
-                    >
-                      Post
-                    </span>
-                    <span
-                      aria-hidden={!isSubmitting}
-                      className={cn(
-                        "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-150 ease-out",
-                        isSubmitting
-                          ? "visible opacity-100"
-                          : "invisible opacity-0",
-                      )}
-                    >
-                      <Spinner aria-hidden="true" />
-                      Posting…
-                    </span>
-                  </span>
-                </Button>
-              )}
-            </form.Subscribe>
-          </CardFooter>
-        </Card>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => (
+              <ComposerSubmitFooter
+                hint="Honest, constructive campus feedback."
+                submitLabel="Post"
+                isSubmitting={isSubmitting}
+              />
+            )}
+          </form.Subscribe>
+        </ComposerCard>
       </form>
     </section>
   );

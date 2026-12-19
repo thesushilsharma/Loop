@@ -1,11 +1,12 @@
 "use client";
 
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CAMPUS_TOPICS, type CampusTopicId } from "@/lib/campus-topics";
 import { cn } from "@/lib/utils";
 
 /**
- * Shared accessible topic pill selector used both inside review/discussion
- * composers (optional toggleable tag) and feed filter bars.
+ * Shared accessible topic pill selector built on Base UI ToggleGroup, used in
+ * review/discussion composers (optional toggleable tag) and feed filter bars.
  */
 export function TopicChipSelector({
   selectedTopic,
@@ -22,51 +23,39 @@ export function TopicChipSelector({
   disabled?: boolean;
   className?: string;
 }) {
+  const groupValue = selectedTopic
+    ? [selectedTopic]
+    : showAllOption
+      ? ["all"]
+      : [];
+
   return (
-    <fieldset
+    <ToggleGroup
       aria-label={label}
-      className={cn(
-        "m-0 flex flex-wrap items-center gap-1.5 border-0 p-0",
-        className,
-      )}
+      variant="outline"
+      size="xs"
+      disabled={disabled}
+      multiple={false}
+      value={groupValue}
+      onValueChange={(nextValues) => {
+        const picked = nextValues[0];
+        if (!picked || picked === "all") {
+          onSelectTopic(null);
+          return;
+        }
+        onSelectTopic(picked as CampusTopicId);
+      }}
+      className={cn("flex-wrap", className)}
     >
       {showAllOption && (
-        <button
-          type="button"
-          disabled={disabled}
-          aria-pressed={selectedTopic === null}
-          onClick={() => onSelectTopic(null)}
-          className={cn(
-            "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,border-color,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
-            selectedTopic === null
-              ? "border-primary/40 bg-accent text-accent-foreground"
-              : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground",
-          )}
-        >
-          All topics
-        </button>
+        <ToggleGroupItem value="all">All topics</ToggleGroupItem>
       )}
 
-      {CAMPUS_TOPICS.map((topic) => {
-        const isSelected = selectedTopic === topic.id;
-        return (
-          <button
-            key={topic.id}
-            type="button"
-            disabled={disabled}
-            aria-pressed={isSelected}
-            onClick={() => onSelectTopic(isSelected ? null : topic.id)}
-            className={cn(
-              "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,border-color,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
-              isSelected
-                ? "border-primary/40 bg-accent text-accent-foreground"
-                : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground",
-            )}
-          >
-            {topic.label}
-          </button>
-        );
-      })}
-    </fieldset>
+      {CAMPUS_TOPICS.map((topic) => (
+        <ToggleGroupItem key={topic.id} value={topic.id}>
+          {topic.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }

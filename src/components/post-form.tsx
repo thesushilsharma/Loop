@@ -2,20 +2,26 @@
 
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { z } from "zod";
 import { postDiscussion } from "@/app/actions/postDiscussion";
-import { TopicChipSelector } from "@/components/topic-chip-selector";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "@/components/ui/card";
+  ComposerAuthor,
+  ComposerCard,
+  ComposerStatusAlert,
+  ComposerSubmitFooter,
+  ComposerTopicField,
+} from "@/components/composer-shell";
+import { Button } from "@/components/ui/button";
+import { CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import {
   Field,
   FieldError,
@@ -23,13 +29,15 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth/client";
-import { splitUserName } from "@/lib/auth/types";
 import { CAMPUS_TOPIC_IDS, type CampusTopicId } from "@/lib/campus-topics";
-import { toFieldErrors } from "@/lib/form-utils";
-import { getInitials } from "@/lib/utils";
+import {
+  getCharCountToneClass,
+  isSubmitShortcut,
+  toFieldErrors,
+} from "@/lib/form-utils";
+import { cn } from "@/lib/utils";
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DETAILS_LENGTH = 2000;
@@ -75,6 +83,7 @@ export function PostForm({ universityId }: { universityId: string }) {
       onSubmit: discussionSchema,
     },
     onSubmit: async ({ value }) => {
+      if (!user) return;
       setSubmitResult(null);
 
       const formData = new FormData();
@@ -97,10 +106,24 @@ export function PostForm({ universityId }: { universityId: string }) {
     },
   });
 
-  const { firstName, lastName } = splitUserName(user?.name);
-  const initials = getInitials(firstName, lastName, user?.email ?? undefined);
-  const authorHandle =
-    user?.email?.split("@")[0]?.trim() || user?.name?.trim() || "student";
+  if (!user) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>Sign in to start a discussion</EmptyTitle>
+          <EmptyDescription>
+            Ask a question or share campus tips with fellow students.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button
+            render={<Link href="/auth/sign-in">Sign In</Link>}
+            nativeButton={false}
+          />
+        </EmptyContent>
+      </Empty>
+    );
+  }
 
   return (
     <section
@@ -120,33 +143,16 @@ export function PostForm({ universityId }: { universityId: string }) {
           void form.handleSubmit();
         }}
       >
-        <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <Avatar className="size-8 shrink-0">
-                <AvatarImage
-                  src={user?.image ?? undefined}
-                  alt={user?.name || authorHandle}
-                  referrerPolicy="no-referrer"
-                />
-                <AvatarFallback className="text-xs font-semibold">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <span
-                dir="auto"
-                className="min-w-0 truncate text-sm font-medium text-foreground"
-              >
-                @{authorHandle}
-              </span>
-            </div>
+        <ComposerCard>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-5 py-3.5">
+            <ComposerAuthor user={user} />
             <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
               Ask a question or kick off a thread
             </span>
           </CardHeader>
 
           <CardContent className="px-5 py-4">
-            <FieldGroup className="gap-2">
+            <FieldGroup className="gap-3.5">
               <form.Field name="title">
                 {(field) => {
                   const isInvalid =
@@ -157,14 +163,7 @@ export function PostForm({ universityId }: { universityId: string }) {
                       data-invalid={isInvalid || undefined}
                       className="min-w-0 gap-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <FieldLabel htmlFor="discussion-title">
-                          Title
-                        </FieldLabel>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {field.state.value.length}/{MAX_TITLE_LENGTH}
-                        </span>
-                      </div>
+                      <FieldLabel htmlFor="discussion-title">Title</FieldLabel>
                       <form.Subscribe selector={(state) => state.isSubmitting}>
                         {(isSubmitting) => (
                           <Input
@@ -175,21 +174,37 @@ export function PostForm({ universityId }: { universityId: string }) {
                             placeholder="Discussion title…"
                             value={field.state.value}
                             onBlur={field.handleBlur}
-                            onChange={(event) =>
-                              field.handleChange(event.target.value)
-                            }
+                            onChange={(event) => {
+                              if (submitResult) setSubmitResult(null);
+                              field.handleChange(event.target.value);
+                            }}
                             disabled={isSubmitting}
                             aria-invalid={isInvalid}
                           />
                         )}
                       </form.Subscribe>
-                      <div className="min-h-5">
-                        {isInvalid && (
+                      <div className="flex min-h-5 items-center justify-between gap-3">
+                        {isInvalid ? (
                           <FieldError
                             errors={toFieldErrors(field.state.meta.errors)}
                             className="text-xs leading-5 wrap-anywhere"
                           />
+                        ) : (
+                          <span className="text-xs leading-5 text-muted-foreground">
+                            One clear line classmates can scan quickly.
+                          </span>
                         )}
+                        <span
+                          className={cn(
+                            "shrink-0 text-xs leading-5 tabular-nums transition-colors duration-150 ease-out",
+                            getCharCountToneClass(
+                              field.state.value.length,
+                              MAX_TITLE_LENGTH,
+                            ),
+                          )}
+                        >
+                          {field.state.value.length}/{MAX_TITLE_LENGTH}
+                        </span>
                       </div>
                     </Field>
                   );
@@ -206,14 +221,9 @@ export function PostForm({ universityId }: { universityId: string }) {
                       data-invalid={isInvalid || undefined}
                       className="min-w-0 gap-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <FieldLabel htmlFor="discussion-content">
-                          Details
-                        </FieldLabel>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {field.state.value.length}/{MAX_DETAILS_LENGTH}
-                        </span>
-                      </div>
+                      <FieldLabel htmlFor="discussion-content">
+                        Details
+                      </FieldLabel>
                       <form.Subscribe selector={(state) => state.isSubmitting}>
                         {(isSubmitting) => (
                           <Textarea
@@ -223,23 +233,45 @@ export function PostForm({ universityId }: { universityId: string }) {
                             maxLength={MAX_DETAILS_LENGTH}
                             value={field.state.value}
                             onBlur={field.handleBlur}
-                            onChange={(event) =>
-                              field.handleChange(event.target.value)
-                            }
+                            onChange={(event) => {
+                              if (submitResult) setSubmitResult(null);
+                              field.handleChange(event.target.value);
+                            }}
+                            onKeyDown={(event) => {
+                              if (isSubmitShortcut(event) && !isSubmitting) {
+                                event.preventDefault();
+                                void form.handleSubmit();
+                              }
+                            }}
                             placeholder="What's on your mind…"
                             disabled={isSubmitting}
                             aria-invalid={isInvalid}
-                            className="min-h-24 resize-none"
+                            className="min-h-24 resize-none leading-relaxed"
                           />
                         )}
                       </form.Subscribe>
-                      <div className="min-h-5">
-                        {isInvalid && (
+                      <div className="flex min-h-5 items-center justify-between gap-3">
+                        {isInvalid ? (
                           <FieldError
                             errors={toFieldErrors(field.state.meta.errors)}
                             className="text-xs leading-5 wrap-anywhere"
                           />
+                        ) : (
+                          <span className="text-xs leading-5 text-muted-foreground">
+                            Add courses, profs, or campus context.
+                          </span>
                         )}
+                        <span
+                          className={cn(
+                            "shrink-0 text-xs leading-5 tabular-nums transition-colors duration-150 ease-out",
+                            getCharCountToneClass(
+                              field.state.value.length,
+                              MAX_DETAILS_LENGTH,
+                            ),
+                          )}
+                        >
+                          {field.state.value.length}/{MAX_DETAILS_LENGTH}
+                        </span>
                       </div>
                     </Field>
                   );
@@ -248,79 +280,41 @@ export function PostForm({ universityId }: { universityId: string }) {
 
               <form.Field name="topic">
                 {(field) => (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Topic (optional)
-                    </span>
-                    <form.Subscribe selector={(state) => state.isSubmitting}>
-                      {(isSubmitting) => (
-                        <TopicChipSelector
-                          label="Discussion topic"
-                          selectedTopic={field.state.value}
-                          onSelectTopic={(topic) => field.handleChange(topic)}
-                          disabled={isSubmitting}
-                        />
-                      )}
-                    </form.Subscribe>
-                  </div>
+                  <form.Subscribe selector={(state) => state.isSubmitting}>
+                    {(isSubmitting) => (
+                      <ComposerTopicField
+                        label="Discussion topic"
+                        selectedTopic={field.state.value}
+                        onSelectTopic={(topic) => {
+                          if (submitResult) setSubmitResult(null);
+                          field.handleChange(topic);
+                        }}
+                        disabled={isSubmitting}
+                      />
+                    )}
+                  </form.Subscribe>
                 )}
               </form.Field>
 
               {submitResult?.message && (
-                <Alert
-                  aria-live="polite"
-                  variant={submitResult.success ? "default" : "destructive"}
-                >
-                  {submitResult.success ? (
-                    <CheckCircle2 className="text-success" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle aria-hidden="true" />
-                  )}
-                  <AlertDescription>{submitResult.message}</AlertDescription>
-                </Alert>
+                <ComposerStatusAlert
+                  variant={submitResult.success ? "success" : "error"}
+                  message={submitResult.message}
+                />
               )}
             </FieldGroup>
           </CardContent>
 
-          <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/20 px-5 py-3">
-            <span className="text-xs text-muted-foreground">
-              Share questions, profs, or campus tips.
-            </span>
-
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(isSubmitting) => (
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="rounded-full px-5"
-                >
-                  <span className="grid items-center">
-                    <span
-                      className={
-                        isSubmitting
-                          ? "invisible col-start-1 row-start-1 inline-flex items-center justify-center opacity-0 transition-opacity duration-150 ease-out"
-                          : "visible col-start-1 row-start-1 inline-flex items-center justify-center opacity-100 transition-opacity duration-150 ease-out"
-                      }
-                    >
-                      Post Discussion
-                    </span>
-                    <span
-                      aria-hidden={!isSubmitting}
-                      className={
-                        isSubmitting
-                          ? "visible col-start-1 row-start-1 inline-flex items-center justify-center gap-2 opacity-100 transition-opacity duration-150 ease-out"
-                          : "invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-2 opacity-0 transition-opacity duration-150 ease-out"
-                      }
-                    >
-                      <Spinner aria-hidden="true" />
-                      Posting…
-                    </span>
-                  </span>
-                </Button>
-              )}
-            </form.Subscribe>
-          </CardFooter>
-        </Card>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => (
+              <ComposerSubmitFooter
+                hint="Share questions, profs, or campus tips."
+                submitLabel="Post Discussion"
+                isSubmitting={isSubmitting}
+              />
+            )}
+          </form.Subscribe>
+        </ComposerCard>
       </form>
     </section>
   );

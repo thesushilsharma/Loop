@@ -5,6 +5,7 @@ export interface SentimentTierConfig {
   label: string;
   ratingValue: number;
   color: string;
+  dotClass: string;
   textClass: string;
   pillActiveClass: string;
 }
@@ -15,6 +16,7 @@ export const SENTIMENT_TIERS: ReadonlyArray<SentimentTierConfig> = [
     label: "Skip",
     ratingValue: 1,
     color: "var(--destructive)",
+    dotClass: "bg-destructive",
     textClass: "text-destructive",
     pillActiveClass: "bg-destructive text-destructive-foreground shadow-xs",
   },
@@ -23,6 +25,7 @@ export const SENTIMENT_TIERS: ReadonlyArray<SentimentTierConfig> = [
     label: "Mixed",
     ratingValue: 3,
     color: "var(--warning)",
+    dotClass: "bg-warning",
     textClass: "text-warning-foreground dark:text-warning",
     pillActiveClass: "bg-warning text-warning-foreground shadow-xs",
   },
@@ -31,6 +34,7 @@ export const SENTIMENT_TIERS: ReadonlyArray<SentimentTierConfig> = [
     label: "Go for it",
     ratingValue: 4,
     color: "var(--success)",
+    dotClass: "bg-success",
     textClass: "text-success",
     pillActiveClass: "bg-success text-success-foreground shadow-xs",
   },
@@ -39,6 +43,7 @@ export const SENTIMENT_TIERS: ReadonlyArray<SentimentTierConfig> = [
     label: "Top Pick",
     ratingValue: 5,
     color: "var(--chart-4)",
+    dotClass: "bg-chart-4",
     textClass: "text-chart-4",
     pillActiveClass: "bg-chart-4 text-primary-foreground shadow-xs",
   },
