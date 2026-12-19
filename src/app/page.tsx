@@ -5,6 +5,7 @@ import Hero from "@/components/hero";
 import {
   CTASection,
   FeaturedUniversitiesSection,
+  FeaturedUniversitiesSkeleton,
   FeaturesSection,
 } from "@/components/landing-sections";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -27,7 +28,9 @@ export default function Home() {
       </Suspense>
       <main className="flex flex-1 flex-col">
         <Hero />
-        <FeaturedUniversitiesSection />
+        <Suspense fallback={<FeaturedUniversitiesSkeleton />}>
+          <FeaturedUniversitiesSection />
+        </Suspense>
         <FeaturesSection />
         <Suspense fallback={<CTASection isAuthenticated={false} />}>
           <AuthCTA />

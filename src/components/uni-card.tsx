@@ -49,7 +49,8 @@ export function UniCard({ uni }: { uni: University }) {
                 src={uni.imageUrl}
                 alt={uni.title}
                 fill
-                className="object-contain p-3"
+                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="object-cover"
                 onError={() => setErroredUrl(uni.imageUrl)}
               />
             </div>

@@ -1,9 +1,83 @@
 import "server-only";
 
 import { eq, sql } from "drizzle-orm";
-import { withRlsDb } from "@/drizzle/db";
+import { cacheLife, cacheTag } from "next/cache";
+import { withPublicCatalogDb, withRlsDb } from "@/drizzle/db";
 import { reviews, universities } from "@/drizzle/schema";
 import { requireAuthUser } from "@/lib/auth/session";
+
+export interface PublicLandingUniversity {
+  universityId: number;
+  title: string;
+  country: string;
+  region: string;
+  address: string;
+  imageUrl: string | null;
+  studentCount: string | null;
+  featured: boolean;
+  averageRating: number;
+  reviewCount: number;
+}
+
+interface LandingUniversityRow {
+  university_id: number | string;
+  title: string;
+  country: string;
+  region: string;
+  address: string;
+  image_url: string | null;
+  student_count: string | null;
+  featured: boolean;
+  average_rating: number | string | null;
+  review_count: number | string | null;
+}
+
+/**
+ * Fetches non-PII public university summary rows via the `SECURITY DEFINER`
+ * `get_public_landing_universities` catalog function under `loop_app` (`NOBYPASSRLS`),
+ * keeping all base table RLS policies strictly authenticated-only.
+ */
+export async function getPublicLandingUniversities(
+  limit = 14,
+): Promise<PublicLandingUniversity[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("landing-universities");
+
+  const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 50));
+
+  const res = await withPublicCatalogDb((tx) =>
+    tx.execute(
+      sql`SELECT
+            university_id,
+            title,
+            country,
+            region,
+            address,
+            image_url,
+            student_count,
+            featured,
+            average_rating,
+            review_count
+          FROM public.get_public_landing_universities(${safeLimit})`,
+    ),
+  );
+
+  const rows = (res.rows ?? []) as unknown as LandingUniversityRow[];
+
+  return rows.map((row) => ({
+    universityId: Number(row.university_id),
+    title: row.title,
+    country: row.country,
+    region: row.region,
+    address: row.address,
+    imageUrl: row.image_url,
+    studentCount: row.student_count,
+    featured: Boolean(row.featured),
+    averageRating: Number(row.average_rating ?? 0),
+    reviewCount: Number(row.review_count ?? 0),
+  }));
+}
 
 export async function getAllUniversities() {
   const user = await requireAuthUser();
@@ -22,10 +96,15 @@ export async function getAllUniversities() {
           imageUrl: universities.imageUrl,
           websiteLink: universities.websiteLink,
           linkedinLink: universities.linkedinLink,
+          studentCount: universities.studentCount,
+          featured: universities.featured,
+          catalogRating: universities.catalogRating,
+          catalogReviewCount: universities.catalogReviewCount,
           createdAt: universities.createdAt,
-          averageRating: sql<number>`COALESCE(AVG(${reviews.rating}), 0)`.as(
-            "average_rating",
-          ),
+          averageRating:
+            sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
+              "average_rating",
+            ),
         })
         .from(universities)
         .leftJoin(reviews, eq(universities.universityId, reviews.universityId))
@@ -63,10 +142,15 @@ export async function getUniversityById(university_id: number) {
           imageUrl: universities.imageUrl,
           websiteLink: universities.websiteLink,
           linkedinLink: universities.linkedinLink,
+          studentCount: universities.studentCount,
+          featured: universities.featured,
+          catalogRating: universities.catalogRating,
+          catalogReviewCount: universities.catalogReviewCount,
           createdAt: universities.createdAt,
-          averageRating: sql<number>`COALESCE(AVG(${reviews.rating}), 0)`.as(
-            "average_rating",
-          ),
+          averageRating:
+            sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
+              "average_rating",
+            ),
         })
         .from(universities)
         .leftJoin(reviews, eq(universities.universityId, reviews.universityId))

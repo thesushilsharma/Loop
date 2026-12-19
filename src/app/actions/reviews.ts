@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { withRlsDb } from "@/drizzle/db";
 import { reviews } from "@/drizzle/schema";
 import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
@@ -71,6 +71,7 @@ export async function submitReview(
     });
 
     revalidatePath(`/account/uni/${universityId}`);
+    revalidateTag("landing-universities", "max");
     return { success: true, message: "Review submitted successfully" };
   } catch (error: unknown) {
     console.error("Error submitting review:", error);

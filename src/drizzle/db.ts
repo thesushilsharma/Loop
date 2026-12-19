@@ -53,3 +53,18 @@ export async function withRlsDb<T>(
     return fn(tx);
   });
 }
+
+/**
+ * Executes a read-only transaction as `loop_app` (`NOBYPASSRLS`) without user
+ * identity context. Because RLS blocks direct SELECTs when `app.current_user_id`
+ * is unset, this can only read explicitly granted non-PII catalog functions.
+ */
+export async function withPublicCatalogDb<T>(
+  fn: (tx: RlsTransaction) => Promise<T>,
+): Promise<T> {
+  return rlsDb.transaction(async (tx) => {
+    await tx.execute(sql`SET TRANSACTION READ ONLY`);
+    await tx.execute(sql`SET LOCAL ROLE loop_app`);
+    return fn(tx);
+  });
+}

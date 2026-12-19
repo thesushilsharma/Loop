@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   pgTable,
@@ -47,7 +48,10 @@ export const universities = pgTable("universities", {
   imageUrl: varchar("image_url", { length: 255 }),
   websiteLink: varchar("website_url", { length: 255 }).notNull(),
   linkedinLink: varchar("linkedin_url", { length: 255 }),
-  // rating: numeric("rating"),
+  studentCount: varchar("student_count", { length: 64 }),
+  featured: boolean("featured").notNull().default(false),
+  catalogRating: doublePrecision("catalog_rating"),
+  catalogReviewCount: integer("catalog_review_count").notNull().default(0),
   createdAt,
 });
 
