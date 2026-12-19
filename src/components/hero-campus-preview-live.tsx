@@ -9,6 +9,12 @@ function toShortCampusLabel(title: string): string {
   if (lower.includes("united arab emirates")) return "UAEU";
   if (lower.includes("american university of sharjah")) return "AUS";
   if (lower.includes("american university in dubai")) return "AUD";
+  if (lower.includes("massachusetts institute of technology")) return "MIT";
+  if (lower.includes("indian institute of technology bombay")) {
+    return "IIT Bombay";
+  }
+  if (lower.includes("indian institute of science")) return "IISc";
+  if (lower.includes("australian national university")) return "ANU";
   if (lower.includes("khalifa")) return "Khalifa";
   if (lower.includes("heriot-watt")) return "Heriot-Watt";
   if (lower.includes("wollongong")) return "UOWD";
@@ -27,7 +33,9 @@ export async function HeroCampusPreviewLive() {
     shortName: toShortCampusLabel(uni.title),
     name: uni.title,
     location: `${uni.region}, ${uni.country}`,
-    rating: uni.averageRating,
+    tuitionTier: uni.tuitionTier,
+    tuitionRange: uni.tuitionRange,
+    verdict: uni.verdict,
     reviewCount: uni.reviewCount,
     studentCount: uni.studentCount,
     highlight: uni.address

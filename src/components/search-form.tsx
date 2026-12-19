@@ -50,7 +50,7 @@ const PAGE_SIZE = 18;
 const sortOptions = [
   { label: "Sort by…", value: null },
   { label: "Name (A–Z)", value: "name" },
-  { label: "Highest Rating", value: "rating" },
+  { label: "Top Verdict", value: "rating" },
 ];
 
 export function SearchForm() {

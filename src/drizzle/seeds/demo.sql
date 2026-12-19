@@ -24,9 +24,9 @@ INSERT INTO "public"."universities" (
   "website_url",
   "linkedin_url",
   "student_count",
+  "tuition_tier",
+  "tuition_range",
   "featured",
-  "catalog_rating",
-  "catalog_review_count",
   "created_at"
 )
 VALUES
@@ -42,9 +42,9 @@ VALUES
     'https://example.com/mit',
     NULL,
     '11,500+ students',
+    '$$$$',
+    '~$60k – $64k / yr',
     true,
-    4.9,
-    980,
     '2026-12-12T12:00:00Z'
   ),
   (
@@ -59,9 +59,9 @@ VALUES
     'https://example.com/oxford',
     NULL,
     '24,000+ students',
+    '$$$',
+    '~$35k – $48k / yr',
     false,
-    4.7,
-    760,
     '2026-12-12T12:00:00Z'
   )
 ON CONFLICT ("university_id") DO NOTHING;
@@ -71,7 +71,7 @@ INSERT INTO "public"."reviews" (
   "review_id",
   "auth_Id",
   "university_id",
-  "rating",
+  "verdict",
   "content",
   "votes",
   "created_at",
@@ -82,7 +82,7 @@ VALUES
     1,
     'user_demo_1',
     1,
-    5,
+    'top-pick',
     'Great makerspaces and supportive peers.',
     12,
     '2026-12-12T12:00:00Z',
@@ -92,7 +92,7 @@ VALUES
     2,
     'user_demo_3',
     1,
-    4,
+    'go-for-it',
     'Tough coursework, awesome research opportunities.',
     4,
     '2026-12-12T12:00:00Z',
@@ -102,7 +102,7 @@ VALUES
     3,
     'user_demo_2',
     2,
-    5,
+    'top-pick',
     'Tutorials push your thinking every week.',
     8,
     '2026-12-12T12:00:00Z',

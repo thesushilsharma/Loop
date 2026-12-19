@@ -37,6 +37,7 @@ import {
   toFieldErrors,
 } from "@/lib/form-utils";
 import {
+  SENTIMENT_TIER_IDS,
   SENTIMENT_TIER_MAP,
   SENTIMENT_TIERS,
   type SentimentTierId,
@@ -46,7 +47,9 @@ import { cn } from "@/lib/utils";
 const MAX_REVIEW_LENGTH = 2000;
 
 const reviewSchema = z.object({
-  rating: z.number().min(1, "Select a verdict pill before posting").max(5),
+  verdict: z.enum(SENTIMENT_TIER_IDS, {
+    message: "Select a verdict pill before posting",
+  }),
   topic: z.enum(CAMPUS_TOPIC_IDS).nullable(),
   content: z
     .string()
@@ -74,7 +77,7 @@ export function ReviewForm({ universityId }: { universityId: string }) {
 
   const form = useForm({
     defaultValues: {
-      rating: 0,
+      verdict: "" as SentimentTierId | "",
       topic: null as CampusTopicId | null,
       content: "",
     },
@@ -82,12 +85,12 @@ export function ReviewForm({ universityId }: { universityId: string }) {
       onSubmit: reviewSchema,
     },
     onSubmit: async ({ value }) => {
-      if (!user) return;
+      if (!user || !value.verdict) return;
       setSubmitResult(null);
 
       const formData = new FormData();
       formData.append("universityId", universityId);
-      formData.append("rating", String(value.rating));
+      formData.append("verdict", value.verdict);
       if (value.topic) {
         formData.append("topic", value.topic);
       }
@@ -132,12 +135,17 @@ export function ReviewForm({ universityId }: { universityId: string }) {
       aria-labelledby="write-review-heading"
       className="flex flex-col gap-3"
     >
-      <h2
-        id="write-review-heading"
-        className="text-lg font-semibold tracking-tight text-foreground"
-      >
-        Write a Review
-      </h2>
+      <div className="flex flex-col gap-0.5">
+        <h2
+          id="write-review-heading"
+          className="text-lg font-semibold tracking-tight text-foreground"
+        >
+          Share your reviews
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Rate, review and share your thoughts with the community
+        </p>
+      </div>
 
       <form
         onSubmit={(event) => {
@@ -149,13 +157,13 @@ export function ReviewForm({ universityId }: { universityId: string }) {
           <CardHeader className="flex flex-col gap-3 border-b border-border/60 bg-muted/25 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <ComposerAuthor user={user} />
 
-            <form.Field name="rating">
+            <form.Field name="verdict">
               {(field) => {
                 const isInvalid =
                   field.state.meta.isTouched && !field.state.meta.isValid;
-                const selectedTier = SENTIMENT_TIERS.find(
-                  (tier) => tier.ratingValue === field.state.value,
-                );
+                const selectedTier = field.state.value
+                  ? SENTIMENT_TIER_MAP[field.state.value]
+                  : undefined;
 
                 return (
                   <Field
@@ -179,11 +187,7 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                             const nextId = nextValues[0] as
                               | SentimentTierId
                               | undefined;
-                            field.handleChange(
-                              nextId
-                                ? SENTIMENT_TIER_MAP[nextId].ratingValue
-                                : 0,
-                            );
+                            field.handleChange(nextId ?? "");
                           }}
                           className={cn(
                             "grid w-full grid-cols-2 items-center gap-1 rounded-2xl border border-border/80 bg-background/90 p-1 shadow-2xs transition-[border-color,box-shadow] duration-150 ease-out sm:inline-flex sm:w-auto sm:flex-nowrap sm:rounded-full",
@@ -272,21 +276,21 @@ export function ReviewForm({ universityId }: { universityId: string }) {
                       </form.Subscribe>
                       <form.Subscribe
                         selector={(state) => ({
-                          ratingMeta: state.fieldMeta.rating,
-                          ratingValue: state.values.rating,
+                          verdictMeta: state.fieldMeta.verdict,
+                          verdictValue: state.values.verdict,
                         })}
                       >
-                        {({ ratingMeta, ratingValue }) => {
-                          const isRatingInvalid =
-                            ratingMeta?.isTouched && !ratingMeta?.isValid;
+                        {({ verdictMeta, verdictValue }) => {
+                          const isVerdictInvalid =
+                            verdictMeta?.isTouched && !verdictMeta?.isValid;
                           const activeErrors = isInvalid
                             ? toFieldErrors(field.state.meta.errors)
-                            : isRatingInvalid
-                              ? toFieldErrors(ratingMeta?.errors)
+                            : isVerdictInvalid
+                              ? toFieldErrors(verdictMeta?.errors)
                               : null;
-                          const selectedTier = SENTIMENT_TIERS.find(
-                            (tier) => tier.ratingValue === ratingValue,
-                          );
+                          const selectedTier = verdictValue
+                            ? SENTIMENT_TIER_MAP[verdictValue]
+                            : undefined;
 
                           return (
                             <div className="flex min-h-5 items-center justify-between gap-3">

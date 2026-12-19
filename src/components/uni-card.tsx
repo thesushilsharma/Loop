@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { BookmarkButton } from "@/components/bookmark-button";
+import { CampusVerdictBadge } from "@/components/campus-verdict-badge";
+import { TuitionBadge } from "@/components/tuition-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,13 +19,15 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useReviews } from "@/hooks/useReviews";
-import { getCampusTierId, SENTIMENT_TIER_MAP } from "@/lib/sentiment-tiers";
+import {
+  getAggregateVerdict,
+  type SentimentTierId,
+} from "@/lib/sentiment-tiers";
 import type { University } from "@/lib/types";
-import { cn, formatCountLabel, formatRating } from "@/lib/utils";
+import { cn, formatCountLabel } from "@/lib/utils";
 
 export type UniversityDirectoryItem = University & {
-  rating?: number;
-  averageRating?: number;
+  verdict?: SentimentTierId | null;
   reviewCount?: number;
   isBookmarked?: boolean;
 };
@@ -45,8 +49,7 @@ export function UniCard({
   const showImage = Boolean(uni.imageUrl && erroredUrl !== uni.imageUrl);
 
   const hasPreloadedStats =
-    uni.reviewCount !== undefined &&
-    (uni.averageRating !== undefined || uni.rating !== undefined);
+    uni.reviewCount !== undefined && uni.verdict !== undefined;
 
   const {
     data: reviews,
@@ -54,21 +57,15 @@ export function UniCard({
     error,
   } = useReviews(uni.universityId.toString(), { enabled: !hasPreloadedStats });
 
-  const aggregateRating = hasPreloadedStats
-    ? Number(uni.averageRating ?? uni.rating ?? 0)
+  const resolvedVerdict: SentimentTierId | null = hasPreloadedStats
+    ? (uni.verdict ?? null)
     : reviews && reviews.length > 0
-      ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+      ? getAggregateVerdict(reviews.map((review) => review.verdict))
       : null;
 
   const reviewCount = hasPreloadedStats
     ? Number(uni.reviewCount ?? 0)
     : reviews?.length || 0;
-
-  const showVerdict =
-    aggregateRating !== null && (aggregateRating > 0 || reviewCount > 0);
-  const tier = showVerdict
-    ? SENTIMENT_TIER_MAP[getCampusTierId(aggregateRating)]
-    : null;
 
   const trimmedAddress = uni.address?.trim();
   const trimmedDescription = uni.description?.trim();
@@ -135,28 +132,16 @@ export function UniCard({
               <span className="text-xs text-muted-foreground">
                 Rating unavailable
               </span>
-            ) : tier && aggregateRating !== null ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className="shrink-0 gap-1.5 tabular-nums"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: tier.color }}
-                  />
-                  <span>{tier.label}</span>
-                  <span className="text-muted-foreground">
-                    · {formatRating(aggregateRating)}
-                  </span>
-                </Badge>
-                <Badge variant="secondary" className="tabular-nums">
-                  {formatCountLabel(reviewCount, "review", "reviews", true)}
-                </Badge>
-              </div>
             ) : (
-              <Badge variant="outline">No reviews yet</Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <CampusVerdictBadge verdict={resolvedVerdict} />
+                {reviewCount > 0 && (
+                  <Badge variant="secondary" className="tabular-nums">
+                    {formatCountLabel(reviewCount, "review", "reviews", true)}
+                  </Badge>
+                )}
+                <TuitionBadge tier={uni.tuitionTier} range={uni.tuitionRange} />
+              </div>
             )}
           </div>
         </CardContent>

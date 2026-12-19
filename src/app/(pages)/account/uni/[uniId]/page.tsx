@@ -1,7 +1,15 @@
-import { ArrowLeft, ExternalLink, Globe, MapPin, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Banknote,
+  ExternalLink,
+  Globe,
+  MapPin,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BookmarkButton } from "@/components/bookmark-button";
+import { TuitionBadge } from "@/components/tuition-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -204,11 +212,15 @@ async function UniversityContent({
         {/* Sidebar */}
         <div className="flex flex-col gap-6 lg:col-start-3 lg:row-span-2 lg:row-start-1">
           {/* Quick Info */}
-          {(university.address || university.studentCount) && (
+          {(university.address ||
+            university.studentCount ||
+            university.tuitionTier) && (
             <Card>
               <CardHeader>
                 <CardTitle>Quick Info</CardTitle>
-                <CardDescription>Campus details and size</CardDescription>
+                <CardDescription>
+                  Campus details, size, and estimated tuition
+                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 {university.address && (
@@ -232,6 +244,20 @@ async function UniversityContent({
                     <span dir="auto" className="min-w-0 wrap-anywhere">
                       {university.studentCount}
                     </span>
+                  </div>
+                )}
+
+                {university.tuitionTier && (
+                  <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                    <Banknote
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-primary"
+                    />
+                    <TuitionBadge
+                      tier={university.tuitionTier}
+                      range={university.tuitionRange}
+                      showRangeInline
+                    />
                   </div>
                 )}
               </CardContent>

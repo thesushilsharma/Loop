@@ -13,18 +13,19 @@ import {
   MessageSquare,
   Scale,
   Search,
-  Sparkles,
   Star,
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 import { useMemo, useState } from "react";
+import { CampusVerdictBadge } from "@/components/campus-verdict-badge";
 import { HeroSearchBox } from "@/components/hero-search-box";
 import {
   getNextReputationTier,
   ReputationBadge,
 } from "@/components/reputation-badge";
+import { TuitionBadge } from "@/components/tuition-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,10 +44,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  SentimentMeter,
-  type SentimentSegment,
-} from "@/components/ui/sentiment-meter";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
@@ -58,18 +55,7 @@ import type {
   DashboardUniversityItem,
 } from "@/drizzle/queries/dashboard";
 import { splitUserName } from "@/lib/auth/types";
-import {
-  getCampusTierId,
-  SENTIMENT_TIER_MAP,
-  type SentimentTierId,
-} from "@/lib/sentiment-tiers";
-import {
-  cn,
-  formatCount,
-  formatCountLabel,
-  formatRating,
-  getInitials,
-} from "@/lib/utils";
+import { cn, formatCount, formatCountLabel, getInitials } from "@/lib/utils";
 
 export type {
   DashboardActivityItem,
@@ -317,77 +303,19 @@ export function DashboardView({
         </Card>
       </div>
 
-      {/* Concept & Design Overview Grid */}
+      {/* Regional Hubs & Contribution Loop Grid */}
       {(overview || stats) && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Platform Rating Pulse */}
-          {overview && (
-            <Card className="lg:col-span-4">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Sparkles
-                    className="size-4 text-primary"
-                    aria-hidden="true"
-                  />
-                  <h2>Campus Rating Pulse</h2>
-                </CardTitle>
-                <CardDescription>
-                  Composite sentiment across{" "}
-                  {formatCount(stats?.totalUniversities ?? 0)} indexed
-                  universities.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col justify-between gap-4">
-                <div className="flex items-center justify-center rounded-xl border border-border/60 bg-muted/25 p-4">
-                  <SentimentMeter
-                    unitLabel="Reviews"
-                    segments={overview.sentimentTiers.map<SentimentSegment>(
-                      (tier) => {
-                        const config =
-                          SENTIMENT_TIER_MAP[tier.id as SentimentTierId];
-                        return {
-                          id: tier.id,
-                          label: tier.label,
-                          count: tier.count,
-                          color: config?.color ?? "var(--primary)",
-                          textClass: config?.textClass ?? "text-primary",
-                        };
-                      },
-                    )}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      Average Rating
-                    </p>
-                    <p className="mt-0.5 text-lg font-semibold text-foreground tabular-nums">
-                      {formatRating(overview.platformAverageRating)} / 5
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      Featured Campuses
-                    </p>
-                    <p className="mt-0.5 text-lg font-semibold text-foreground tabular-nums">
-                      {formatCount(overview.featuredCount)}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
           {/* Regional Hubs Breakdown */}
           {overview && (
-            <Card className="lg:col-span-4">
+            <Card className="lg:col-span-6">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Compass className="size-4 text-primary" aria-hidden="true" />
                   <h2>Academic Hubs</h2>
                 </CardTitle>
                 <CardDescription>
-                  Click a hub to filter campuses and ratings by region.
+                  Click a hub to filter campuses by region.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
@@ -423,11 +351,7 @@ export function DashboardView({
                               item.campusCount,
                               "campus",
                               "campuses",
-                            )}{" "}
-                            ·{" "}
-                            <span className="font-semibold text-foreground">
-                              {formatRating(item.averageRating)}
-                            </span>
+                            )}
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -446,7 +370,7 @@ export function DashboardView({
 
           {/* Contribution Loop & Community Leaders */}
           {stats && tierProgress && (
-            <Card className="lg:col-span-4">
+            <Card className="lg:col-span-6">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Trophy className="size-4 text-primary" aria-hidden="true" />
@@ -638,20 +562,35 @@ export function DashboardView({
             ) : (
               <>
                 {filteredActivity.map((activity, idx) => {
+                  const typeLabel =
+                    activity.type === "suggestion" ||
+                    activity.type === "discussion"
+                      ? "Idea"
+                      : activity.type === "review"
+                        ? "Review"
+                        : "Reply";
                   const rowContent = (
                     <>
-                      <span
-                        dir="auto"
-                        className="min-w-0 flex-1 text-sm text-foreground wrap-anywhere transition-colors group-hover:text-primary"
-                      >
-                        {activity.text}
-                      </span>
-                      <Badge
-                        variant="secondary"
-                        className="shrink-0 tabular-nums"
-                      >
-                        {activity.time}
-                      </Badge>
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span
+                          dir="auto"
+                          className="text-sm leading-snug text-foreground wrap-anywhere transition-colors group-hover:text-primary"
+                        >
+                          {activity.text}
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {activity.time}
+                        </span>
+                      </div>
+                      <div className="shrink-0 pt-0.5">
+                        {activity.verdictTier ? (
+                          <CampusVerdictBadge verdict={activity.verdictTier} />
+                        ) : (
+                          <Badge variant="secondary" className="text-[11px]">
+                            {typeLabel}
+                          </Badge>
+                        )}
+                      </div>
                     </>
                   );
 
@@ -660,7 +599,7 @@ export function DashboardView({
                       <Link
                         key={`${activity.type}-${activity.time}-${idx}`}
                         href={activity.href}
-                        className="group flex items-start justify-between gap-3 rounded-lg border-b border-border/60 p-2.5 transition-colors last:border-b-0 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
+                        className="group -mx-2 flex items-start justify-between gap-3 rounded-lg px-2.5 py-2 transition-[background-color,transform] duration-150 ease-out hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99]"
                       >
                         {rowContent}
                       </Link>
@@ -670,7 +609,7 @@ export function DashboardView({
                   return (
                     <div
                       key={`${activity.type}-${activity.time}-${idx}`}
-                      className="group flex items-start justify-between gap-3 rounded-lg border-b border-border/60 p-2.5 transition-colors last:border-b-0 hover:bg-muted/60"
+                      className="group -mx-2 flex items-start justify-between gap-3 rounded-lg px-2.5 py-2 transition-colors duration-150 ease-out hover:bg-muted/60"
                     >
                       {rowContent}
                     </div>
@@ -729,23 +668,23 @@ export function DashboardView({
                   {visibleUniversities.map((uni) => {
                     const cardInner = (
                       <>
-                        <div className="flex items-start justify-between gap-2">
-                          <h3
-                            dir="auto"
-                            className="min-w-0 flex-1 font-medium wrap-anywhere transition-colors group-hover:text-primary"
-                          >
-                            {uni.name}
-                          </h3>
-                          <div className="flex shrink-0 items-center gap-1 text-warning">
-                            <Star
-                              className="size-4 fill-current"
-                              aria-hidden="true"
-                            />
-                            <span className="text-sm font-medium text-foreground tabular-nums">
-                              {formatRating(uni.rating)}
-                            </span>
-                          </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <CampusVerdictBadge verdict={uni.verdict} />
+                          {uni.featured && (
+                            <Badge
+                              variant="secondary"
+                              className="px-1.5 py-0 text-[10px]"
+                            >
+                              Featured
+                            </Badge>
+                          )}
                         </div>
+                        <h3
+                          dir="auto"
+                          className="line-clamp-2 font-medium break-words transition-colors group-hover:text-primary"
+                        >
+                          {uni.name}
+                        </h3>
                         {uni.region && (
                           <p className="flex items-center gap-1 text-xs text-muted-foreground">
                             <MapPin
@@ -766,14 +705,10 @@ export function DashboardView({
                               true,
                             )}
                           </span>
-                          {uni.featured && (
-                            <Badge
-                              variant="secondary"
-                              className="px-1.5 py-0 text-[10px]"
-                            >
-                              Featured
-                            </Badge>
-                          )}
+                          <TuitionBadge
+                            tier={uni.tuitionTier}
+                            range={uni.tuitionRange}
+                          />
                         </div>
                       </>
                     );
@@ -880,44 +815,35 @@ export function DashboardView({
             </Empty>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {savedUniversities.map((uni) => {
-                const tier = SENTIMENT_TIER_MAP[getCampusTierId(uni.rating)];
-                return (
-                  <Link
-                    key={uni.universityId}
-                    href={`/account/uni/${uni.universityId}`}
-                    className="group flex flex-col gap-2 rounded-lg border border-border p-4 transition-[border-color,box-shadow,transform] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.985]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <h3
-                        dir="auto"
-                        className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold text-foreground wrap-anywhere transition-colors group-hover:text-primary"
-                      >
-                        {uni.title}
-                      </h3>
-                      {uni.rating > 0 && (
-                        <Badge
-                          variant="outline"
-                          className="shrink-0 gap-1 text-[11px] tabular-nums"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 rounded-full"
-                            style={{ backgroundColor: tier.color }}
-                          />
-                          {tier.label}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              {savedUniversities.map((uni) => (
+                <Link
+                  key={uni.universityId}
+                  href={`/account/uni/${uni.universityId}`}
+                  className="group flex flex-col gap-2 rounded-lg border border-border p-4 transition-[border-color,box-shadow,transform] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.985]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h3
+                      dir="auto"
+                      className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold text-foreground wrap-anywhere transition-colors group-hover:text-primary"
+                    >
+                      {uni.title}
+                    </h3>
+                    <CampusVerdictBadge verdict={uni.verdict} />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <p className="flex min-w-0 items-center gap-1">
                       <MapPin className="size-3 shrink-0" aria-hidden="true" />
                       <span dir="auto" className="truncate">
                         {uni.region}, {uni.country}
                       </span>
                     </p>
-                  </Link>
-                );
-              })}
+                    <TuitionBadge
+                      tier={uni.tuitionTier}
+                      range={uni.tuitionRange}
+                    />
+                  </div>
+                </Link>
+              ))}
             </div>
           )}
         </CardContent>

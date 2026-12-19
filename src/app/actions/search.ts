@@ -2,6 +2,7 @@
 
 import { getAllUniversities } from "@/drizzle/queries/uni";
 import { requireAuthUser } from "@/lib/auth/session";
+import { getVerdictScore } from "@/lib/sentiment-tiers";
 
 export async function fetchUniversities(formData: FormData) {
   await requireAuthUser();
@@ -26,7 +27,10 @@ export async function fetchUniversities(formData: FormData) {
 
   filteredUniversities.sort((a, b) => {
     if (sortBy === "rating") {
-      return Number(b.rating || 0) - Number(a.rating || 0);
+      return (
+        getVerdictScore(b.verdict) - getVerdictScore(a.verdict) ||
+        b.reviewCount - a.reviewCount
+      );
     }
     return a.title.localeCompare(b.title);
   });

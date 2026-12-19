@@ -3,6 +3,7 @@ import type {
   DashboardUniversityItem,
 } from "@/components/dashboard-view";
 import type { AppUser } from "@/lib/auth/types";
+import type { SentimentTierId } from "@/lib/sentiment-tiers";
 import type { University } from "@/lib/types";
 import type { SuggestionPost } from "@/lib/types/suggestions";
 
@@ -10,7 +11,7 @@ export type BreakUiMode = "demo" | "worst" | "empty" | "one" | "huge";
 
 export interface BreakUiReviewItem {
   id: number;
-  rating: number;
+  verdict: SentimentTierId;
   content: string;
   votes: number;
   created_at: Date | null;
@@ -56,9 +57,9 @@ const demoDataset: BreakUiDataset = {
     },
   ],
   trendingUniversities: [
-    { name: "Harvard", rating: 4.8, reviews: 1250 },
-    { name: "MIT", rating: 4.9, reviews: 980 },
-    { name: "Stanford", rating: 4.7, reviews: 890 },
+    { name: "Harvard", verdict: "top-pick", reviews: 1250 },
+    { name: "MIT", verdict: "top-pick", reviews: 980 },
+    { name: "Stanford", verdict: "go-for-it", reviews: 890 },
   ],
   universities: [
     {
@@ -74,9 +75,9 @@ const demoDataset: BreakUiDataset = {
       websiteLink: "https://example.com/mit",
       linkedinLink: null,
       studentCount: "11,500+ students",
+      tuitionTier: "$$$$",
+      tuitionRange: "~$60k – $64k / yr",
       featured: true,
-      catalogRating: 4.9,
-      catalogReviewCount: 980,
       createdAt: now,
     },
     {
@@ -92,9 +93,9 @@ const demoDataset: BreakUiDataset = {
       websiteLink: "https://example.com/oxford",
       linkedinLink: null,
       studentCount: "24,000+ students",
+      tuitionTier: "$$$",
+      tuitionRange: "~$35k – $48k / yr",
       featured: false,
-      catalogRating: 4.7,
-      catalogReviewCount: 760,
       createdAt: now,
     },
   ],
@@ -102,7 +103,7 @@ const demoDataset: BreakUiDataset = {
     "1": [
       {
         id: 1,
-        rating: 5,
+        verdict: "top-pick",
         content: "Great makerspaces and supportive peers.",
         votes: 12,
         created_at: now,
@@ -111,7 +112,7 @@ const demoDataset: BreakUiDataset = {
       },
       {
         id: 2,
-        rating: 4,
+        verdict: "go-for-it",
         content: "Tough coursework, awesome research opportunities.",
         votes: 4,
         created_at: now,
@@ -122,7 +123,7 @@ const demoDataset: BreakUiDataset = {
     "2": [
       {
         id: 3,
-        rating: 5,
+        verdict: "top-pick",
         content: "Tutorials push your thinking every week.",
         votes: 8,
         created_at: now,
@@ -194,17 +195,17 @@ const worstDataset: BreakUiDataset = {
   trendingUniversities: [
     {
       name: "Rheinisch-Westfälische Technische Hochschule Aachen — Fakultät für Elektrotechnik",
-      rating: 4.333333333333333,
+      verdict: "go-for-it",
       reviews: 1000000,
     },
     {
       name: "U",
-      rating: 0,
+      verdict: null,
       reviews: 1,
     },
     {
       name: "BenachrichtigungseinstellungenUniversität",
-      rating: 5,
+      verdict: "top-pick",
       reviews: 1284,
     },
   ],
@@ -225,9 +226,9 @@ const worstDataset: BreakUiDataset = {
         "https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved",
       linkedinLink: null,
       studentCount: "47,000+ students",
+      tuitionTier: "$",
+      tuitionRange: "~$600 – $1.2k / yr",
       featured: true,
-      catalogRating: 4.3,
-      catalogReviewCount: 1,
       createdAt: now,
     },
     {
@@ -242,9 +243,9 @@ const worstDataset: BreakUiDataset = {
       websiteLink: "https://example.org",
       linkedinLink: null,
       studentCount: null,
+      tuitionTier: null,
+      tuitionRange: null,
       featured: false,
-      catalogRating: null,
-      catalogReviewCount: 0,
       createdAt: now,
     },
     {
@@ -260,9 +261,9 @@ const worstDataset: BreakUiDataset = {
       websiteLink: "https://example.test",
       linkedinLink: null,
       studentCount: "1,500+ students",
+      tuitionTier: "$$$",
+      tuitionRange: "~$20k – $30k / yr",
       featured: false,
-      catalogRating: 4.5,
-      catalogReviewCount: 12,
       createdAt: now,
     },
   ],
@@ -270,7 +271,7 @@ const worstDataset: BreakUiDataset = {
     "10": [
       {
         id: 1001,
-        rating: 4.333333333333333,
+        verdict: "go-for-it",
         content: "Solid labs",
         votes: 1,
         created_at: now,
@@ -284,7 +285,7 @@ const worstDataset: BreakUiDataset = {
     "11": [
       {
         id: 1002,
-        rating: 1,
+        verdict: "skip",
         content: "Short.",
         votes: -42,
         created_at: now,
@@ -372,7 +373,7 @@ const oneDataset: BreakUiDataset = {
       type: "upvote",
     },
   ],
-  trendingUniversities: [{ name: "MIT", rating: 5, reviews: 1 }],
+  trendingUniversities: [{ name: "MIT", verdict: "top-pick", reviews: 1 }],
   universities: [demoDataset.universities[0]],
   reviewsByUniversityId: {
     "1": [demoDataset.reviewsByUniversityId["1"][0]],
@@ -408,7 +409,7 @@ const hugeDataset: BreakUiDataset = {
   })),
   trendingUniversities: Array.from({ length: 120 }, (_, i) => ({
     name: `University Campus ${i + 1}`,
-    rating: Number((3.5 + (i % 15) * 0.1).toFixed(1)),
+    verdict: (["mixed", "go-for-it", "top-pick"] as const)[i % 3],
     reviews: 1000 + i * 7,
   })),
   universities: Array.from({ length: 60 }, (_, i) => ({

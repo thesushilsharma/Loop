@@ -9,10 +9,14 @@ import {
   isVerifiedCampusEmail,
   parseCampusTopic,
 } from "@/lib/campus-topics";
+import {
+  parseSentimentTierId,
+  type SentimentTierId,
+} from "@/lib/sentiment-tiers";
 
 export interface UniversityReviewItem {
   id: number;
-  rating: number;
+  verdict: SentimentTierId;
   topic: CampusTopicId | null;
   content: string;
   votes: number;
@@ -41,7 +45,7 @@ export async function getReviews(
         .select({
           id: reviews.reviewId,
           authId: reviews.authId,
-          rating: reviews.rating,
+          verdict: reviews.verdict,
           topic: reviews.topic,
           content: reviews.content,
           baseVotes: reviews.votes,
@@ -79,10 +83,19 @@ export async function getReviews(
       }
 
       return rows.map(
-        ({ authId, authorName, authorEmail, baseVotes, topic, ...review }) => {
+        ({
+          authId,
+          authorName,
+          authorEmail,
+          baseVotes,
+          topic,
+          verdict,
+          ...review
+        }) => {
           const voteSummary = voteMap.get(review.id);
           return {
             ...review,
+            verdict: parseSentimentTierId(verdict) ?? "mixed",
             topic: parseCampusTopic(topic),
             votes: Number(baseVotes ?? 0) + (voteSummary?.count ?? 0),
             hasVoted: voteSummary?.hasVoted ?? false,

@@ -6,6 +6,7 @@ import { withRlsDb } from "@/drizzle/db";
 import { reviews, reviewVotes } from "@/drizzle/schema";
 import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
 import { parseCampusTopic } from "@/lib/campus-topics";
+import { parseSentimentTierId } from "@/lib/sentiment-tiers";
 
 type ReviewFormResponse = {
   success: boolean;
@@ -42,7 +43,9 @@ export async function submitReview(
       formData.get("universityId") as string,
       10,
     );
-    const rating = Number.parseInt(formData.get("rating") as string, 10);
+    const verdict = parseSentimentTierId(
+      formData.get("verdict") as string | null,
+    );
     const topic = parseCampusTopic(formData.get("topic") as string | null);
     const content = formData.get("content") as string;
 
@@ -54,8 +57,12 @@ export async function submitReview(
       };
     }
 
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-      return { success: false, message: "", error: "Please select a rating" };
+    if (!verdict) {
+      return {
+        success: false,
+        message: "",
+        error: "Select a verdict pill before posting",
+      };
     }
 
     if (!content || content.trim() === "") {
@@ -79,7 +86,7 @@ export async function submitReview(
       await tx.insert(reviews).values({
         universityId,
         authId: user.id,
-        rating,
+        verdict,
         topic,
         content: content.trim(),
       });

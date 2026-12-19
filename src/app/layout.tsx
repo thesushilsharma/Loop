@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/context/AuthProvider";
 import { QueryProvider } from "@/context/QueryProvider";
 
@@ -49,9 +50,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <QueryProvider>
           <AuthProvider>
             <NuqsAdapter>
-              <main id="main-content" tabIndex={-1} className="outline-none">
-                {children}
-              </main>
+              <TooltipProvider delay={250}>
+                <main id="main-content" tabIndex={-1} className="outline-none">
+                  {children}
+                </main>
+              </TooltipProvider>
             </NuqsAdapter>
           </AuthProvider>
         </QueryProvider>

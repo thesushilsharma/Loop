@@ -5,7 +5,18 @@ import { cacheLife, cacheTag } from "next/cache";
 import { withPublicCatalogDb, withRlsDb } from "@/drizzle/db";
 import { bookmarks, posts, reviews, universities } from "@/drizzle/schema";
 import { requireAuthUser } from "@/lib/auth/session";
-import { getReviewTierId, type SentimentTierId } from "@/lib/sentiment-tiers";
+import {
+  getAggregateVerdict,
+  parseSentimentTierId,
+  resolveCampusVerdict,
+  type SentimentTierId,
+} from "@/lib/sentiment-tiers";
+import { parseTuitionTier, type TuitionTierId } from "@/lib/tuition-tiers";
+
+export const reviewVerdictAvgSql = () =>
+  sql<
+    number | null
+  >`AVG(CASE ${reviews.verdict} WHEN 'top-pick' THEN 4 WHEN 'go-for-it' THEN 3 WHEN 'mixed' THEN 2 WHEN 'skip' THEN 1 ELSE NULL END)::float`;
 
 export interface PublicLandingUniversity {
   universityId: number;
@@ -15,8 +26,10 @@ export interface PublicLandingUniversity {
   address: string;
   imageUrl: string | null;
   studentCount: string | null;
+  tuitionTier: TuitionTierId | null;
+  tuitionRange: string | null;
   featured: boolean;
-  averageRating: number;
+  verdict: SentimentTierId | null;
   reviewCount: number;
 }
 
@@ -28,8 +41,10 @@ interface LandingUniversityRow {
   address: string;
   image_url: string | null;
   student_count: string | null;
+  tuition_tier: string | null;
+  tuition_range: string | null;
   featured: boolean;
-  average_rating: number | string | null;
+  verdict: string | null;
   review_count: number | string | null;
 }
 
@@ -57,8 +72,10 @@ export async function getPublicLandingUniversities(
             address,
             image_url,
             student_count,
+            tuition_tier,
+            tuition_range,
             featured,
-            average_rating,
+            verdict,
             review_count
           FROM public.get_public_landing_universities(${safeLimit})`,
     ),
@@ -74,8 +91,10 @@ export async function getPublicLandingUniversities(
     address: row.address,
     imageUrl: row.image_url,
     studentCount: row.student_count,
+    tuitionTier: parseTuitionTier(row.tuition_tier),
+    tuitionRange: row.tuition_range,
     featured: Boolean(row.featured),
-    averageRating: Number(row.average_rating ?? 0),
+    verdict: parseSentimentTierId(row.verdict),
     reviewCount: Number(row.review_count ?? 0),
   }));
 }
@@ -99,18 +118,12 @@ export async function getAllUniversities() {
             websiteLink: universities.websiteLink,
             linkedinLink: universities.linkedinLink,
             studentCount: universities.studentCount,
+            tuitionTier: universities.tuitionTier,
+            tuitionRange: universities.tuitionRange,
             featured: universities.featured,
-            catalogRating: universities.catalogRating,
-            catalogReviewCount: universities.catalogReviewCount,
             createdAt: universities.createdAt,
-            reviewCount:
-              sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN COUNT(${reviews.reviewId})::int ELSE COALESCE(${universities.catalogReviewCount}, 0) END`.as(
-                "review_count",
-              ),
-            averageRating:
-              sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
-                "average_rating",
-              ),
+            reviewCount: sql<number>`COUNT(${reviews.reviewId})::int`,
+            liveVerdictAvg: reviewVerdictAvgSql(),
           })
           .from(universities)
           .leftJoin(
@@ -127,12 +140,19 @@ export async function getAllUniversities() {
 
     const bookmarkedSet = new Set(bookmarkRows.map((row) => row.universityId));
 
-    return result.map((uni) => ({
-      ...uni,
-      reviewCount: Number(uni.reviewCount ?? 0),
-      rating: uni.averageRating || 0,
-      isBookmarked: bookmarkedSet.has(uni.universityId),
-    }));
+    return result.map((uni) => {
+      const reviewCount = Number(uni.reviewCount ?? 0);
+      return {
+        ...uni,
+        tuitionTier: parseTuitionTier(uni.tuitionTier),
+        reviewCount,
+        verdict: resolveCampusVerdict({
+          liveReviewCount: reviewCount,
+          liveVerdictAvg: uni.liveVerdictAvg,
+        }),
+        isBookmarked: bookmarkedSet.has(uni.universityId),
+      };
+    });
   } catch (error) {
     console.error("Error fetching universities:", error);
     throw error;
@@ -162,14 +182,12 @@ export async function getUniversityById(university_id: number) {
             websiteLink: universities.websiteLink,
             linkedinLink: universities.linkedinLink,
             studentCount: universities.studentCount,
+            tuitionTier: universities.tuitionTier,
+            tuitionRange: universities.tuitionRange,
             featured: universities.featured,
-            catalogRating: universities.catalogRating,
-            catalogReviewCount: universities.catalogReviewCount,
             createdAt: universities.createdAt,
-            averageRating:
-              sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
-                "average_rating",
-              ),
+            reviewCount: sql<number>`COUNT(${reviews.reviewId})::int`,
+            liveVerdictAvg: reviewVerdictAvgSql(),
           })
           .from(universities)
           .leftJoin(
@@ -195,9 +213,15 @@ export async function getUniversityById(university_id: number) {
     }
 
     const university = result[0];
+    const reviewCount = Number(university.reviewCount ?? 0);
     return {
       ...university,
-      rating: university.averageRating || 0,
+      tuitionTier: parseTuitionTier(university.tuitionTier),
+      reviewCount,
+      verdict: resolveCampusVerdict({
+        liveReviewCount: reviewCount,
+        liveVerdictAvg: university.liveVerdictAvg,
+      }),
       isBookmarked: bookmarkRows.length > 0,
     };
   } catch (error) {
@@ -223,9 +247,9 @@ export interface ComparisonUniversity {
   websiteLink: string;
   linkedinLink: string | null;
   studentCount: string | null;
-  rating: number;
-  catalogRating: number | null;
-  catalogReviewCount: number;
+  tuitionTier: TuitionTierId | null;
+  tuitionRange: string | null;
+  verdict: SentimentTierId | null;
   liveReviewCount: number;
   discussionCount: number;
   tierCounts: Record<SentimentTierId, number>;
@@ -274,15 +298,15 @@ export async function getUniversitiesForComparison(
           websiteLink: universities.websiteLink,
           linkedinLink: universities.linkedinLink,
           studentCount: universities.studentCount,
-          catalogRating: universities.catalogRating,
-          catalogReviewCount: universities.catalogReviewCount,
+          tuitionTier: universities.tuitionTier,
+          tuitionRange: universities.tuitionRange,
         })
         .from(universities)
         .where(inArray(universities.universityId, cleanIds)),
       tx
         .select({
           universityId: reviews.universityId,
-          rating: reviews.rating,
+          verdict: reviews.verdict,
         })
         .from(reviews)
         .where(inArray(reviews.universityId, cleanIds)),
@@ -299,16 +323,16 @@ export async function getUniversitiesForComparison(
     const reviewStatsMap = new Map<
       number,
       {
-        count: number;
-        ratingSum: number;
+        verdicts: SentimentTierId[];
         tierCounts: Record<SentimentTierId, number>;
       }
     >();
 
     for (const row of reviewRows) {
+      const verdict = parseSentimentTierId(row.verdict);
+      if (!verdict) continue;
       const entry = reviewStatsMap.get(row.universityId) ?? {
-        count: 0,
-        ratingSum: 0,
+        verdicts: [],
         tierCounts: {
           skip: 0,
           mixed: 0,
@@ -316,9 +340,8 @@ export async function getUniversitiesForComparison(
           "top-pick": 0,
         },
       };
-      entry.count += 1;
-      entry.ratingSum += row.rating;
-      entry.tierCounts[getReviewTierId(row.rating)] += 1;
+      entry.verdicts.push(verdict);
+      entry.tierCounts[verdict] += 1;
       reviewStatsMap.set(row.universityId, entry);
     }
 
@@ -334,16 +357,13 @@ export async function getUniversitiesForComparison(
       .filter((uni): uni is NonNullable<typeof uni> => Boolean(uni))
       .map((uni) => {
         const stats = reviewStatsMap.get(uni.universityId);
-        const liveReviewCount = stats?.count ?? 0;
-        const rating =
-          liveReviewCount > 0 && stats
-            ? Math.round((stats.ratingSum / liveReviewCount) * 10) / 10
-            : Number(uni.catalogRating ?? 0);
+        const verdicts = stats?.verdicts ?? [];
 
         return {
           ...uni,
-          rating,
-          liveReviewCount,
+          tuitionTier: parseTuitionTier(uni.tuitionTier),
+          verdict: getAggregateVerdict(verdicts),
+          liveReviewCount: verdicts.length,
           discussionCount: postCountMap.get(uni.universityId) ?? 0,
           tierCounts: stats?.tierCounts ?? {
             skip: 0,

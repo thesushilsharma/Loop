@@ -1,7 +1,5 @@
 import {
   ArrowRight,
-  GraduationCap,
-  MapPin,
   MessageSquare,
   Search,
   Shield,
@@ -11,22 +9,19 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
+import { LandingUniversityGrid } from "@/components/landing-university-grid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StarRating } from "@/components/ui/star-rating";
 import { getPublicLandingUniversities } from "@/drizzle/queries/uni";
-import { formatCountLabel, formatRating } from "@/lib/utils";
 
 const FEATURES = [
   {
@@ -67,9 +62,9 @@ const FEATURES = [
   },
 ] as const;
 
-const LANDING_UNIVERSITY_LIMIT = 14;
+const LANDING_UNIVERSITY_LIMIT = 30;
 const LANDING_SKELETON_KEYS = Array.from(
-  { length: LANDING_UNIVERSITY_LIMIT },
+  { length: 6 },
   (_, index) => `u-${index + 1}`,
 );
 
@@ -138,68 +133,7 @@ export async function FeaturedUniversitiesSection() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {universities.map((uni) => (
-            <Link
-              key={uni.universityId}
-              href={`/account/uni/${uni.universityId}`}
-              className="group block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Card className="h-full overflow-hidden transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-md">
-                <div className="relative h-48 w-full overflow-hidden bg-muted">
-                  {uni.imageUrl ? (
-                    <Image
-                      src={uni.imageUrl}
-                      alt={`${uni.title} campus`}
-                      fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                      <GraduationCap className="size-10" aria-hidden="true" />
-                    </div>
-                  )}
-                  {uni.featured && (
-                    <Badge className="absolute top-3 left-3">Featured</Badge>
-                  )}
-                </div>
-
-                <CardHeader className="gap-1.5">
-                  <CardTitle
-                    dir="auto"
-                    className="text-balance text-lg leading-snug transition-colors group-hover:text-primary"
-                  >
-                    {uni.title}
-                  </CardTitle>
-                  <CardDescription className="flex items-center gap-1.5">
-                    <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span dir="auto">
-                      {uni.region}, {uni.country}
-                    </span>
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="flex items-center justify-between gap-4 border-t pt-4">
-                  <div className="flex items-center gap-2">
-                    <StarRating rating={uni.averageRating} />
-                    <span className="text-sm font-medium text-foreground tabular-nums">
-                      {formatRating(uni.averageRating)}
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      ({formatCountLabel(uni.reviewCount, "review")})
-                    </span>
-                  </div>
-                  {uni.studentCount && (
-                    <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-                      {uni.studentCount}
-                    </span>
-                  )}
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
+        <LandingUniversityGrid universities={universities} />
       </div>
     </section>
   );

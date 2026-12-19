@@ -65,18 +65,6 @@ export function getInitials(
 }
 
 /**
- * Format a numeric rating to 1 decimal place using Intl.NumberFormat.
- */
-export function formatRating(value: number | null | undefined): string {
-  const numeric =
-    typeof value === "number" && Number.isFinite(value) ? value : 0;
-  return new Intl.NumberFormat(undefined, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(numeric);
-}
-
-/**
  * Format an integer count with locale grouping (and optional compact notation for >=100k).
  */
 export function formatCount(

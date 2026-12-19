@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   ArrowUpRight,
+  Banknote,
   ExternalLink,
   GraduationCap,
   MapPin,
@@ -15,6 +16,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
+import { CampusVerdictBadge } from "@/components/campus-verdict-badge";
+import { TuitionBadge } from "@/components/tuition-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,12 +53,8 @@ import type {
   ComparisonUniversity,
 } from "@/drizzle/queries/uni";
 import { compareSearchParams } from "@/lib/search-params";
-import {
-  getCampusTierId,
-  SENTIMENT_TIER_MAP,
-  SENTIMENT_TIERS,
-} from "@/lib/sentiment-tiers";
-import { formatCountLabel, formatRating } from "@/lib/utils";
+import { SENTIMENT_TIERS } from "@/lib/sentiment-tiers";
+import { formatCountLabel } from "@/lib/utils";
 
 function buildSegments(
   tierCounts: ComparisonUniversity["tierCounts"],
@@ -255,7 +254,6 @@ export function CompareView({
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {universities.map((uni) => {
-            const tier = SENTIMENT_TIER_MAP[getCampusTierId(uni.rating)];
             const showImage = Boolean(
               uni.imageUrl && !erroredIds.includes(uni.universityId),
             );
@@ -327,26 +325,7 @@ export function CompareView({
                           Overall Verdict
                         </dt>
                         <dd className="shrink-0">
-                          {uni.rating > 0 ? (
-                            <Badge
-                              variant="outline"
-                              className="gap-1.5 tabular-nums"
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="size-2 rounded-full"
-                                style={{ backgroundColor: tier.color }}
-                              />
-                              <span>{tier.label}</span>
-                              <span className="text-muted-foreground">
-                                · {formatRating(uni.rating)}
-                              </span>
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              No rating yet
-                            </span>
-                          )}
+                          <CampusVerdictBadge verdict={uni.verdict} />
                         </dd>
                       </div>
 
@@ -387,6 +366,26 @@ export function CompareView({
                         </dt>
                         <dd className="font-medium text-foreground tabular-nums">
                           {uni.studentCount || "—"}
+                        </dd>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                        <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                          <Banknote className="size-3.5" aria-hidden="true" />
+                          Tuition
+                        </dt>
+                        <dd className="text-right">
+                          {uni.tuitionTier ? (
+                            <TuitionBadge
+                              tier={uni.tuitionTier}
+                              range={uni.tuitionRange}
+                              showRangeInline
+                            />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
+                          )}
                         </dd>
                       </div>
 

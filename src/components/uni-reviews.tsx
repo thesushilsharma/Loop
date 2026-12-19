@@ -36,18 +36,11 @@ import { useReviews } from "@/hooks/useReviews";
 import { CAMPUS_TOPIC_MAP, type CampusTopicId } from "@/lib/campus-topics";
 import { type ReviewSortOption, reviewSearchParams } from "@/lib/search-params";
 import {
-  getReviewTierId,
   SENTIMENT_TIER_MAP,
   SENTIMENT_TIERS,
   type SentimentTierId,
 } from "@/lib/sentiment-tiers";
-import {
-  cn,
-  formatCountLabel,
-  formatRating,
-  formatSafeDate,
-  getInitials,
-} from "@/lib/utils";
+import { cn, formatCountLabel, formatSafeDate, getInitials } from "@/lib/utils";
 import { ReviewForm } from "./review-form";
 
 const SORT_LABELS: ReadonlyArray<{ id: ReviewSortOption; label: string }> = [
@@ -80,8 +73,7 @@ export function UniReviews({
 
     if (reviews) {
       for (const review of reviews) {
-        const tierId = getReviewTierId(review.rating);
-        counts[tierId] += 1;
+        counts[review.verdict] += 1;
       }
     }
 
@@ -98,7 +90,7 @@ export function UniReviews({
     if (!reviews) return [];
 
     const filtered = reviews.filter((review) => {
-      if (activeTier && getReviewTierId(review.rating) !== activeTier) {
+      if (activeTier && review.verdict !== activeTier) {
         return false;
       }
       if (activeTopic && review.topic !== activeTopic) {
@@ -367,7 +359,7 @@ export function UniReviews({
           filteredReviews.map((review) => {
             const authorHandle =
               review.users.email?.split("@")[0]?.trim() || "student";
-            const tier = SENTIMENT_TIER_MAP[getReviewTierId(review.rating)];
+            const tier = SENTIMENT_TIER_MAP[review.verdict];
             const topicConfig = review.topic
               ? CAMPUS_TOPIC_MAP[review.topic]
               : null;
@@ -429,19 +421,13 @@ export function UniReviews({
                           {topicConfig.label}
                         </button>
                       )}
-                      <Badge
-                        variant="outline"
-                        className="shrink-0 gap-1.5 tabular-nums"
-                      >
+                      <Badge variant="outline" className="shrink-0 gap-1.5">
                         <span
                           aria-hidden="true"
                           className="size-2 rounded-full"
                           style={{ backgroundColor: tier.color }}
                         />
                         <span>{tier.label}</span>
-                        <span className="text-muted-foreground">
-                          · {formatRating(review.rating)}
-                        </span>
                       </Badge>
                     </div>
                   </div>

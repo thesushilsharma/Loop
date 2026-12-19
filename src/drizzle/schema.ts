@@ -2,7 +2,6 @@ import { relations } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
-  doublePrecision,
   index,
   integer,
   pgTable,
@@ -14,6 +13,8 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
+import type { SentimentTierId } from "@/lib/sentiment-tiers";
+import type { TuitionTierId } from "@/lib/tuition-tiers";
 
 const createdAt = timestamp("created_at").notNull().defaultNow();
 const updatedAt = timestamp("updated_at")
@@ -50,9 +51,11 @@ export const universities = pgTable("universities", {
   websiteLink: varchar("website_url", { length: 255 }).notNull(),
   linkedinLink: varchar("linkedin_url", { length: 255 }),
   studentCount: varchar("student_count", { length: 64 }),
+  tuitionTier: varchar("tuition_tier", {
+    length: 8,
+  }).$type<TuitionTierId | null>(),
+  tuitionRange: varchar("tuition_range", { length: 64 }),
   featured: boolean("featured").notNull().default(false),
-  catalogRating: doublePrecision("catalog_rating"),
-  catalogReviewCount: integer("catalog_review_count").notNull().default(0),
   createdAt,
 });
 
@@ -71,7 +74,9 @@ export const reviews = pgTable(
       .references(() => universities.universityId, {
         onDelete: "cascade",
       }),
-    rating: integer("rating").notNull().notNull(),
+    verdict: varchar("verdict", { length: 16 })
+      .$type<SentimentTierId>()
+      .notNull(),
     topic: varchar("topic", { length: 32 }),
     content: text("content").notNull(),
     votes: integer("votes").notNull().default(0),
