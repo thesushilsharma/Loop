@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { RatingGauge } from "@/components/ui/rating-gauge";
 import { StarRating } from "@/components/ui/star-rating";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCountLabel, formatRating } from "@/lib/utils";
@@ -98,11 +99,19 @@ export function HeroCampusPreview() {
                 </Badge>
               </div>
 
-              <div className="flex items-center gap-2">
-                <StarRating rating={campus.rating} />
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatCountLabel(campus.reviewCount, "review")}
-                </span>
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <StarRating rating={campus.rating} />
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {formatCountLabel(campus.reviewCount, "review")}
+                  </span>
+                </div>
+                <RatingGauge
+                  value={campus.rating}
+                  size="sm"
+                  showLabel={false}
+                  showEmoji={false}
+                />
               </div>
 
               <blockquote className="rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed text-foreground">

@@ -1,8 +1,15 @@
 "use client";
 
-import { AlertCircle, Star } from "lucide-react";
+import { AlertCircle, CheckCircle2, Star, ThumbsUp } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -10,10 +17,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { RatingGauge } from "@/components/ui/rating-gauge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StarRating } from "@/components/ui/star-rating";
 import { useReviews } from "@/hooks/useReviews";
-import { formatSafeDate } from "@/lib/utils";
+import { formatCountLabel, formatSafeDate, getInitials } from "@/lib/utils";
 import { ReviewForm } from "./review-form";
 
 export function UniReviews({ universityId }: { universityId: string }) {
@@ -65,34 +73,80 @@ export function UniReviews({ universityId }: { universityId: string }) {
 
         {!isLoading &&
           !isError &&
-          reviews?.map((review) => (
-            <Card key={review.id}>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <StarRating rating={review.rating} />
-                    <span
-                      dir="auto"
-                      className="min-w-0 text-sm font-medium text-foreground wrap-anywhere"
-                    >
-                      {review.users.email.split("@")[0]}
-                    </span>
+          reviews?.map((review) => {
+            const authorHandle = review.users.email.split("@")[0] || "Student";
+            return (
+              <Card
+                key={review.id}
+                className="transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-sm"
+              >
+                <CardHeader>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar>
+                        <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+                          {getInitials(undefined, undefined, authorHandle)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            dir="auto"
+                            className="text-sm font-semibold text-foreground wrap-anywhere"
+                          >
+                            {authorHandle}
+                          </span>
+                          <Badge
+                            variant="secondary"
+                            className="gap-1 px-1.5 py-0 text-[11px] font-medium"
+                          >
+                            <CheckCircle2
+                              className="size-3 text-success"
+                              aria-hidden="true"
+                            />
+                            Verified
+                          </Badge>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <StarRating rating={review.rating} />
+                          <span className="text-xs text-muted-foreground">
+                            {formatSafeDate(review.created_at)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <RatingGauge
+                      value={review.rating}
+                      size="sm"
+                      showLabel={false}
+                      showEmoji={true}
+                      className="shrink-0"
+                    />
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatSafeDate(review.created_at)}
+                </CardHeader>
+                <CardContent>
+                  <p
+                    dir="auto"
+                    className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
+                  >
+                    {review.content}
+                  </p>
+                </CardContent>
+                <CardFooter className="border-t pt-3">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                    <ThumbsUp className="size-3.5" aria-hidden="true" />
+                    {formatCountLabel(
+                      review.votes ?? 0,
+                      "helpful vote",
+                      "helpful votes",
+                      true,
+                    )}
                   </span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p
-                  dir="auto"
-                  className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
-                >
-                  {review.content}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
+                </CardFooter>
+              </Card>
+            );
+          })}
       </div>
     </div>
   );

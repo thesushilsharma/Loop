@@ -2,9 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Star } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { submitReview } from "@/app/actions/reviews";
@@ -30,17 +30,10 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth/client";
+import { cn } from "@/lib/utils";
 
 const reviewSchema = z.object({
   rating: z.number().min(1, "Please select a rating").max(5),
@@ -59,19 +52,19 @@ type ReviewFormResult = {
   error?: string;
 };
 
-const ratingOptions = [
-  { label: "Select a rating", value: null },
-  { label: "5 stars — Excellent", value: "5" },
-  { label: "4 stars — Very Good", value: "4" },
-  { label: "3 stars — Average", value: "3" },
-  { label: "2 stars — Below Average", value: "2" },
-  { label: "1 star — Poor", value: "1" },
-];
+const RATING_LABELS: Record<number, string> = {
+  1: "Poor",
+  2: "Below Average",
+  3: "Average",
+  4: "Good",
+  5: "Excellent",
+};
 
 export function ReviewForm({ universityId }: { universityId: string }) {
   const { data: session } = authClient.useSession();
   const user = session?.user ?? null;
   const queryClient = useQueryClient();
+  const [hoverRating, setHoverRating] = useState(0);
   const [isTransitionPending, startTransition] = useTransition();
 
   const initialState: ReviewFormResult = { success: false, message: "" };
@@ -148,43 +141,73 @@ export function ReviewForm({ universityId }: { universityId: string }) {
         <form onSubmit={handleSubmit(onSubmit)}>
           <FieldGroup>
             <Field data-invalid={!!errors.rating || undefined}>
-              <FieldLabel htmlFor="review-rating">Rating</FieldLabel>
+              <FieldLabel id="review-rating-label">Rating</FieldLabel>
               <Controller
                 name="rating"
                 control={control}
-                render={({ field }) => (
-                  <Select
-                    items={ratingOptions}
-                    value={field.value ? String(field.value) : null}
-                    onValueChange={(value) =>
-                      field.onChange(value ? Number(value) : 0)
-                    }
-                    disabled={isPending}
-                  >
-                    <SelectTrigger
-                      id="review-rating"
-                      aria-invalid={!!errors.rating}
-                    >
-                      <SelectValue placeholder="Select a rating" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {ratingOptions
-                          .filter(
-                            (
-                              option,
-                            ): option is { label: string; value: string } =>
-                              option.value !== null,
-                          )
-                          .map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                )}
+                render={({ field }) => {
+                  const displayRating = hoverRating || field.value;
+                  return (
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <fieldset
+                        aria-labelledby="review-rating-label"
+                        aria-invalid={!!errors.rating}
+                        className="m-0 flex items-center gap-1 border-0 p-0"
+                        onMouseLeave={() => setHoverRating(0)}
+                      >
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const isSelected = field.value === star;
+                          const isFilled = star <= displayRating;
+                          return (
+                            <label
+                              key={star}
+                              onMouseEnter={() => setHoverRating(star)}
+                              className={cn(
+                                "cursor-pointer rounded-md p-1.5 transition-transform duration-150 ease-[var(--ease-out)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring active:scale-95",
+                                isPending
+                                  ? "pointer-events-none opacity-50"
+                                  : "hover:scale-110",
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name={field.name}
+                                value={star}
+                                checked={isSelected}
+                                disabled={isPending}
+                                onChange={() => field.onChange(star)}
+                                aria-label={`${star} ${star === 1 ? "star" : "stars"} — ${RATING_LABELS[star]}`}
+                                className="sr-only"
+                              />
+                              <Star
+                                aria-hidden="true"
+                                className={cn(
+                                  "size-6 transition-colors duration-150",
+                                  isFilled
+                                    ? "fill-warning text-warning"
+                                    : "text-muted-foreground/35",
+                                )}
+                              />
+                            </label>
+                          );
+                        })}
+                      </fieldset>
+                      <span
+                        aria-live="polite"
+                        className={cn(
+                          "text-sm font-medium tabular-nums",
+                          displayRating > 0
+                            ? "text-foreground"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {displayRating > 0
+                          ? `${displayRating}/5 — ${RATING_LABELS[displayRating]}`
+                          : "Select 1 to 5 stars"}
+                      </span>
+                    </div>
+                  );
+                }}
               />
               <FieldError
                 errors={errors.rating ? [errors.rating] : undefined}

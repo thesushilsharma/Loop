@@ -9,6 +9,7 @@ const accountNavItems = [
   { href: "/account/dashboard", label: "Dashboard" },
   { href: "/account/uni", label: "Universities" },
   { href: "/account/suggest", label: "Suggestions" },
+  { href: "/account/leaderboard", label: "Leaderboard" },
 ];
 
 async function AccountActions() {

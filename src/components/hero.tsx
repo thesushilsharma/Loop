@@ -1,4 +1,4 @@
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight, Mail, MessageSquare, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { HeroCampusPreview } from "@/components/hero-campus-preview";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,27 @@ const pillars = [
   },
 ];
 
+const stats = [
+  {
+    icon: Users,
+    value: "50K+",
+    label: "Students",
+  },
+  {
+    icon: Star,
+    value: "10K+",
+    label: "Reviews",
+  },
+  {
+    icon: MessageSquare,
+    value: "2.5K+",
+    label: "Universities",
+  },
+] as const;
+
 const Hero = () => {
   return (
-    <section className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-6xl flex-col justify-center gap-16 px-4 py-12 sm:py-20">
+    <section className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-6xl flex-col justify-center gap-14 px-4 py-12 sm:py-20">
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
         {/* Editorial Lead */}
         <div className="flex flex-col items-start gap-6 lg:col-span-7">
@@ -68,6 +86,27 @@ const Hero = () => {
               nativeButton={false}
               className="w-full sm:w-auto"
             />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-6 pt-2">
+            {stats.map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <div key={stat.label} className="flex items-center gap-2.5">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-base font-bold text-foreground tabular-nums">
+                      {stat.value}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {stat.label}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 

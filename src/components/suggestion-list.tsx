@@ -6,13 +6,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Clock,
   Edit,
   Lightbulb,
   MessageSquare,
+  Search,
+  TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,11 +30,13 @@ import {
 import { ConfirmDeleteButton } from "@/components/ui/confirm-delete-button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuggestions } from "@/hooks/useSuggestions";
 import { authClient } from "@/lib/auth/client";
@@ -41,6 +47,7 @@ import {
   formatCountLabel,
   formatSafeDate,
   formatSafeRelativeTime,
+  getInitials,
 } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -60,6 +67,8 @@ export function SuggestionList({
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [votingId, setVotingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"latest" | "top">("latest");
   const [page, setPage] = useState(1);
   const { data: session } = authClient.useSession();
   const user = session?.user ?? null;
@@ -142,17 +151,108 @@ export function SuggestionList({
     );
   }
 
-  const totalItems = displaySuggestions.length;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredSuggestions = displaySuggestions
+    .filter((suggestion) => {
+      if (!normalizedQuery) return true;
+      const authorText =
+        suggestion.user?.name?.trim() || suggestion.user?.emailId?.trim() || "";
+      return (
+        suggestion.title.toLowerCase().includes(normalizedQuery) ||
+        suggestion.content.toLowerCase().includes(normalizedQuery) ||
+        authorText.toLowerCase().includes(normalizedQuery)
+      );
+    })
+    .sort((a, b) => {
+      if (sortBy === "top") {
+        return (b.totalVotes || 0) - (a.totalVotes || 0);
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+  const totalItems = filteredSuggestions.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * PAGE_SIZE;
-  const visibleSuggestions = displaySuggestions.slice(
+  const visibleSuggestions = filteredSuggestions.slice(
     startIdx,
     startIdx + PAGE_SIZE,
   );
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search suggestions or topics…"
+            aria-label="Search suggestions"
+            autoComplete="off"
+            className="pl-9"
+          />
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant={sortBy === "latest" ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              setSortBy("latest");
+              setPage(1);
+            }}
+          >
+            <Clock data-icon="inline-start" aria-hidden="true" />
+            Latest
+          </Button>
+          <Button
+            type="button"
+            variant={sortBy === "top" ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              setSortBy("top");
+              setPage(1);
+            }}
+          >
+            <TrendingUp data-icon="inline-start" aria-hidden="true" />
+            Top Voted
+          </Button>
+        </div>
+      </div>
+
+      {visibleSuggestions.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Search aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>No matching suggestions</EmptyTitle>
+            <EmptyDescription>
+              Try a different keyword or clear the active filter.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSearchQuery("");
+                setPage(1);
+              }}
+            >
+              Clear search
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ) : null}
       {actionError && (
         <Alert variant="destructive" aria-live="polite">
           <AlertCircle aria-hidden="true" />
@@ -175,47 +275,63 @@ export function SuggestionList({
               className="transition-[border-color,box-shadow] duration-150 [content-visibility:auto] [contain-intrinsic-size:auto_220px] hover:border-primary/40 hover:shadow-md"
             >
               <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <Link
-                    href={`/account/suggest/${suggestion.postId}`}
-                    className="min-w-0 flex-1 hover:underline"
-                  >
-                    <CardTitle
-                      dir="auto"
-                      className="text-balance text-xl leading-snug wrap-anywhere"
-                    >
-                      {suggestion.title}
-                    </CardTitle>
-                  </Link>
-                  {isAuthor && (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Edit suggestion"
-                        render={
-                          <Link
-                            href={`/account/suggest/${suggestion.postId}/edit`}
-                          />
-                        }
-                        nativeButton={false}
+                <div className="flex items-start gap-3">
+                  <Avatar className="mt-0.5 shrink-0">
+                    <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+                      {getInitials(
+                        suggestion.user?.name,
+                        undefined,
+                        authorDisplay,
+                      )}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        href={`/account/suggest/${suggestion.postId}`}
+                        className="min-w-0 flex-1 hover:underline"
                       >
-                        <Edit aria-hidden="true" />
-                      </Button>
-                      <ConfirmDeleteButton
-                        label="Delete suggestion"
-                        onConfirm={() => handleDelete(suggestion.postId)}
-                        disabled={deletingId === suggestion.postId}
-                      />
+                        <CardTitle
+                          dir="auto"
+                          className="text-balance text-xl leading-snug wrap-anywhere"
+                        >
+                          {suggestion.title}
+                        </CardTitle>
+                      </Link>
+                      {isAuthor && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Edit suggestion"
+                            render={
+                              <Link
+                                href={`/account/suggest/${suggestion.postId}/edit`}
+                              />
+                            }
+                            nativeButton={false}
+                          >
+                            <Edit aria-hidden="true" />
+                          </Button>
+                          <ConfirmDeleteButton
+                            label="Delete suggestion"
+                            onConfirm={() => handleDelete(suggestion.postId)}
+                            disabled={deletingId === suggestion.postId}
+                          />
+                        </div>
+                      )}
                     </div>
-                  )}
+                    <CardDescription
+                      dir="auto"
+                      className="mt-1 min-w-0 wrap-anywhere"
+                    >
+                      Posted by {authorDisplay} •{" "}
+                      <span title={formatSafeDate(suggestion.createdAt)}>
+                        {formatSafeRelativeTime(suggestion.createdAt)}
+                      </span>
+                    </CardDescription>
+                  </div>
                 </div>
-                <CardDescription dir="auto" className="min-w-0 wrap-anywhere">
-                  Posted by {authorDisplay} •{" "}
-                  <span title={formatSafeDate(suggestion.createdAt)}>
-                    {formatSafeRelativeTime(suggestion.createdAt)}
-                  </span>
-                </CardDescription>
               </CardHeader>
 
               <CardContent>

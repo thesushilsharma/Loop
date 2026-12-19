@@ -5,6 +5,7 @@ import {
   MessageSquare,
   Search,
   Star,
+  Trophy,
 } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
@@ -58,6 +59,12 @@ export const defaultQuickActions: DashboardAction[] = [
     icon: <MessageSquare data-icon="inline-start" aria-hidden="true" />,
     text: "Community Suggestions",
     href: "/account/suggest",
+    variant: "outline",
+  },
+  {
+    icon: <Trophy data-icon="inline-start" aria-hidden="true" />,
+    text: "Leaderboard",
+    href: "/account/leaderboard",
     variant: "outline",
   },
 ];

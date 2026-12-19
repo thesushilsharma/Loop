@@ -1,8 +1,15 @@
 "use client";
 
-import { LayoutDashboard, LogOut, Menu, School, Sparkles } from "lucide-react";
+import {
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  School,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -30,13 +37,19 @@ import {
   getUserDisplayName,
   splitUserName,
 } from "@/lib/auth/types";
-import { getInitials } from "@/lib/utils";
+import { cn, getInitials } from "@/lib/utils";
 import { Logo } from "./logo";
 
-const navItems = [
-  { href: "/", label: "Home" },
+const publicNavItems = [
+  { href: "/#universities", label: "Universities" },
+  { href: "/#features", label: "Features" },
+];
+
+const accountNavItems = [
+  { href: "/account/dashboard", label: "Dashboard" },
   { href: "/account/uni", label: "Universities" },
   { href: "/account/suggest", label: "Suggestions" },
+  { href: "/account/leaderboard", label: "Leaderboard" },
 ];
 
 const Header = ({
@@ -46,9 +59,15 @@ const Header = ({
   isAuthenticated: boolean;
   user: AppUser | null;
 }) => {
+  const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const navItems = isAuthenticated ? accountNavItems : publicNavItems;
+  const isNavItemActive = (href: string) =>
+    !href.startsWith("/#") &&
+    (pathname === href || pathname.startsWith(`${href}/`));
 
   const { firstName, lastName } = splitUserName(user?.name);
   const initials = getInitials(firstName, lastName, user?.email ?? undefined);
@@ -76,12 +95,16 @@ const Header = ({
   const AuthButtons = ({ fullWidth = false }: { fullWidth?: boolean }) => (
     <>
       <Button
-        variant="outline"
+        variant={fullWidth ? "outline" : "ghost"}
+        size={fullWidth ? "default" : "sm"}
         render={<Link href="/auth/sign-in">Sign in</Link>}
         nativeButton={false}
-        className={fullWidth ? "w-full" : undefined}
+        className={
+          fullWidth ? "w-full" : "text-muted-foreground hover:text-foreground"
+        }
       />
       <Button
+        size={fullWidth ? "default" : "sm"}
         render={<Link href="/auth/sign-up">Join Community</Link>}
         nativeButton={false}
         className={fullWidth ? "w-full" : undefined}
@@ -134,6 +157,10 @@ const Header = ({
             <Sparkles aria-hidden="true" />
             Suggestions
           </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/account/leaderboard" />}>
+            <Trophy aria-hidden="true" />
+            Leaderboard
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -149,22 +176,37 @@ const Header = ({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
+    <header
+      data-slot="site-header"
+      className="sticky top-0 z-40 border-b border-border/60 bg-background/72 pt-[env(safe-area-inset-top,0px)] backdrop-blur-xl backdrop-saturate-180 supports-[backdrop-filter]:bg-background/68"
+    >
       <div className="container mx-auto flex h-16 items-center justify-between pr-[max(1rem,env(safe-area-inset-right,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))]">
         <Logo />
 
         {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-6 lg:flex">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {item.label}
-            </Link>
-          ))}
-          <div className="flex items-center gap-3">
+        <nav aria-label="Primary" className="hidden items-center gap-3 lg:flex">
+          <div className="flex items-center gap-1">
+            {navItems.map((item) => {
+              const isActive = isNavItemActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-sm font-medium tracking-[-0.005em] transition-[color,background-color,transform] duration-150 ease-out outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]",
+                    isActive
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+          <Separator orientation="vertical" className="mx-1 h-4 shrink-0" />
+          <div className="flex items-center gap-2">
             {isAuthenticated ? <UserMenu /> : <AuthButtons />}
           </div>
         </nav>
@@ -191,26 +233,29 @@ const Header = ({
                   Primary navigation and account actions
                 </SheetDescription>
               </SheetHeader>
-              <nav className="mt-4 flex flex-col gap-3">
-                {navItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                    onClick={() => setIsOpen(false)}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-                {isAuthenticated && (
-                  <Link
-                    href="/account/dashboard"
-                    className="rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                    onClick={() => setIsOpen(false)}
-                  >
-                    Dashboard
-                  </Link>
-                )}
+              <nav
+                aria-label="Mobile navigation"
+                className="mt-4 flex flex-col gap-1.5"
+              >
+                {navItems.map((item) => {
+                  const isActive = isNavItemActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.98]",
+                        isActive
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground",
+                      )}
+                      onClick={() => setIsOpen(false)}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
                 <Separator className="my-2" />
                 <div className="flex flex-col gap-3">
                   {isAuthenticated ? (

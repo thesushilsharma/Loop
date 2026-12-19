@@ -168,6 +168,26 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot="site-header"] {
+    background-color: var(--background);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  [data-slot="site-header"] {
+    background-color: var(--background);
+    border-bottom-color: var(--foreground);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
