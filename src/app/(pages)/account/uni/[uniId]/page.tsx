@@ -1,6 +1,7 @@
 import { ArrowLeft, ExternalLink, Globe, MapPin, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BookmarkButton } from "@/components/bookmark-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -85,7 +86,7 @@ async function UniversityContent({
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Button
           variant="ghost"
           size="sm"
@@ -95,6 +96,11 @@ async function UniversityContent({
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           All Universities
         </Button>
+
+        <BookmarkButton
+          universityId={university.universityId}
+          initialBookmarked={university.isBookmarked}
+        />
       </div>
 
       {/* Title & Location */}

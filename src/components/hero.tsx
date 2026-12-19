@@ -1,6 +1,8 @@
 import { Mail, MessageSquare, Star, Users } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { HeroCampusPreview } from "@/components/hero-campus-preview";
+import { HeroCampusPreviewLive } from "@/components/hero-campus-preview-live";
 import { HeroSearchBox } from "@/components/hero-search-box";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -146,7 +148,9 @@ const Hero = () => {
 
           {/* Live Interactive Campus Preview */}
           <div className="lg:col-span-5">
-            <HeroCampusPreview />
+            <Suspense fallback={<HeroCampusPreview />}>
+              <HeroCampusPreviewLive />
+            </Suspense>
           </div>
         </div>
 

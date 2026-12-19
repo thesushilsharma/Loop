@@ -1,9 +1,9 @@
 import "server-only";
 
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { withPublicCatalogDb, withRlsDb } from "@/drizzle/db";
-import { posts, reviews, universities } from "@/drizzle/schema";
+import { bookmarks, posts, reviews, universities } from "@/drizzle/schema";
 import { requireAuthUser } from "@/lib/auth/session";
 import { getReviewTierId, type SentimentTierId } from "@/lib/sentiment-tiers";
 
@@ -84,42 +84,54 @@ export async function getAllUniversities() {
   const user = await requireAuthUser();
 
   try {
-    const result = await withRlsDb({ userId: user.id }, (tx) =>
-      tx
-        .select({
-          universityId: universities.universityId,
-          title: universities.title,
-          description: universities.description,
-          country: universities.country,
-          region: universities.region,
-          address: universities.address,
-          maps: universities.maps,
-          imageUrl: universities.imageUrl,
-          websiteLink: universities.websiteLink,
-          linkedinLink: universities.linkedinLink,
-          studentCount: universities.studentCount,
-          featured: universities.featured,
-          catalogRating: universities.catalogRating,
-          catalogReviewCount: universities.catalogReviewCount,
-          createdAt: universities.createdAt,
-          reviewCount:
-            sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN COUNT(${reviews.reviewId})::int ELSE COALESCE(${universities.catalogReviewCount}, 0) END`.as(
-              "review_count",
-            ),
-          averageRating:
-            sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
-              "average_rating",
-            ),
-        })
-        .from(universities)
-        .leftJoin(reviews, eq(universities.universityId, reviews.universityId))
-        .groupBy(universities.universityId),
+    const [result, bookmarkRows] = await withRlsDb({ userId: user.id }, (tx) =>
+      Promise.all([
+        tx
+          .select({
+            universityId: universities.universityId,
+            title: universities.title,
+            description: universities.description,
+            country: universities.country,
+            region: universities.region,
+            address: universities.address,
+            maps: universities.maps,
+            imageUrl: universities.imageUrl,
+            websiteLink: universities.websiteLink,
+            linkedinLink: universities.linkedinLink,
+            studentCount: universities.studentCount,
+            featured: universities.featured,
+            catalogRating: universities.catalogRating,
+            catalogReviewCount: universities.catalogReviewCount,
+            createdAt: universities.createdAt,
+            reviewCount:
+              sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN COUNT(${reviews.reviewId})::int ELSE COALESCE(${universities.catalogReviewCount}, 0) END`.as(
+                "review_count",
+              ),
+            averageRating:
+              sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
+                "average_rating",
+              ),
+          })
+          .from(universities)
+          .leftJoin(
+            reviews,
+            eq(universities.universityId, reviews.universityId),
+          )
+          .groupBy(universities.universityId),
+        tx
+          .select({ universityId: bookmarks.universityId })
+          .from(bookmarks)
+          .where(eq(bookmarks.authId, user.id)),
+      ]),
     );
+
+    const bookmarkedSet = new Set(bookmarkRows.map((row) => row.universityId));
 
     return result.map((uni) => ({
       ...uni,
       reviewCount: Number(uni.reviewCount ?? 0),
       rating: uni.averageRating || 0,
+      isBookmarked: bookmarkedSet.has(uni.universityId),
     }));
   } catch (error) {
     console.error("Error fetching universities:", error);
@@ -135,33 +147,47 @@ export async function getUniversityById(university_id: number) {
   }
 
   try {
-    const result = await withRlsDb({ userId: user.id }, (tx) =>
-      tx
-        .select({
-          universityId: universities.universityId,
-          title: universities.title,
-          description: universities.description,
-          country: universities.country,
-          region: universities.region,
-          address: universities.address,
-          maps: universities.maps,
-          imageUrl: universities.imageUrl,
-          websiteLink: universities.websiteLink,
-          linkedinLink: universities.linkedinLink,
-          studentCount: universities.studentCount,
-          featured: universities.featured,
-          catalogRating: universities.catalogRating,
-          catalogReviewCount: universities.catalogReviewCount,
-          createdAt: universities.createdAt,
-          averageRating:
-            sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
-              "average_rating",
+    const [result, bookmarkRows] = await withRlsDb({ userId: user.id }, (tx) =>
+      Promise.all([
+        tx
+          .select({
+            universityId: universities.universityId,
+            title: universities.title,
+            description: universities.description,
+            country: universities.country,
+            region: universities.region,
+            address: universities.address,
+            maps: universities.maps,
+            imageUrl: universities.imageUrl,
+            websiteLink: universities.websiteLink,
+            linkedinLink: universities.linkedinLink,
+            studentCount: universities.studentCount,
+            featured: universities.featured,
+            catalogRating: universities.catalogRating,
+            catalogReviewCount: universities.catalogReviewCount,
+            createdAt: universities.createdAt,
+            averageRating:
+              sql<number>`CASE WHEN COUNT(${reviews.reviewId}) > 0 THEN ROUND(AVG(${reviews.rating})::numeric, 1)::float ELSE COALESCE(${universities.catalogRating}, 0) END`.as(
+                "average_rating",
+              ),
+          })
+          .from(universities)
+          .leftJoin(
+            reviews,
+            eq(universities.universityId, reviews.universityId),
+          )
+          .where(eq(universities.universityId, university_id))
+          .groupBy(universities.universityId),
+        tx
+          .select({ bookmarkId: bookmarks.bookmarkId })
+          .from(bookmarks)
+          .where(
+            and(
+              eq(bookmarks.authId, user.id),
+              eq(bookmarks.universityId, university_id),
             ),
-        })
-        .from(universities)
-        .leftJoin(reviews, eq(universities.universityId, reviews.universityId))
-        .where(eq(universities.universityId, university_id))
-        .groupBy(universities.universityId),
+          ),
+      ]),
     );
 
     if (result.length === 0) {
@@ -172,6 +198,7 @@ export async function getUniversityById(university_id: number) {
     return {
       ...university,
       rating: university.averageRating || 0,
+      isBookmarked: bookmarkRows.length > 0,
     };
   } catch (error) {
     console.error("Error fetching university by ID:", error);

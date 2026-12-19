@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, MapPin, Scale } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { BookmarkButton } from "@/components/bookmark-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ export type UniversityDirectoryItem = University & {
   rating?: number;
   averageRating?: number;
   reviewCount?: number;
+  isBookmarked?: boolean;
 };
 
 export function UniCard({
@@ -31,11 +33,13 @@ export function UniCard({
   isCompared = false,
   compareDisabled = false,
   onToggleCompare,
+  onBookmarkedChange,
 }: {
   uni: UniversityDirectoryItem;
   isCompared?: boolean;
   compareDisabled?: boolean;
   onToggleCompare?: (universityId: number) => void;
+  onBookmarkedChange?: (universityId: number, bookmarked: boolean) => void;
 }) {
   const [erroredUrl, setErroredUrl] = useState<string | null>(null);
   const showImage = Boolean(uni.imageUrl && erroredUrl !== uni.imageUrl);
@@ -73,8 +77,8 @@ export function UniCard({
     <Card className="flex flex-col justify-between transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-md">
       <div className="flex min-w-0 flex-col gap-4">
         <CardHeader>
-          {showImage && uni.imageUrl ? (
-            <div className="relative h-44 w-full overflow-hidden rounded-lg bg-muted">
+          <div className="relative h-44 w-full overflow-hidden rounded-lg bg-muted">
+            {showImage && uni.imageUrl ? (
               <Image
                 src={uni.imageUrl}
                 alt={uni.title}
@@ -83,12 +87,19 @@ export function UniCard({
                 className="object-cover"
                 onError={() => setErroredUrl(uni.imageUrl)}
               />
-            </div>
-          ) : (
-            <div className="flex h-44 w-full items-center justify-center rounded-lg bg-muted">
-              <span className="text-sm text-muted-foreground">No image</span>
-            </div>
-          )}
+            ) : (
+              <div className="flex h-full w-full items-center justify-center">
+                <span className="text-sm text-muted-foreground">No image</span>
+              </div>
+            )}
+            <BookmarkButton
+              variant="icon"
+              universityId={uni.universityId}
+              initialBookmarked={Boolean(uni.isBookmarked)}
+              onBookmarkedChange={onBookmarkedChange}
+              className="absolute top-2.5 right-2.5"
+            />
+          </div>
           <CardTitle
             dir="auto"
             title={uni.title}

@@ -1,7 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Scale,
@@ -38,7 +40,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { UniCard } from "@/components/uni-card";
+import { UniCard, type UniversityDirectoryItem } from "@/components/uni-card";
 import { useUniSearchFilterQuery } from "@/hooks/useUniSearch";
 import { type UniSortOption, uniSearchParams } from "@/lib/search-params";
 import { cn, formatCount } from "@/lib/utils";
@@ -52,11 +54,12 @@ const sortOptions = [
 ];
 
 export function SearchForm() {
+  const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [compareIds, setCompareIds] = useState<number[]>([]);
 
-  const [{ query, sortBy, page }, setSearchState] =
+  const [{ query, sortBy, saved, page }, setSearchState] =
     useQueryStates(uniSearchParams);
 
   const {
@@ -101,8 +104,28 @@ export function SearchForm() {
   };
 
   const handleClearAll = () => {
-    void setSearchState({ query: null, sortBy: null, page: null });
+    void setSearchState({
+      query: null,
+      sortBy: null,
+      saved: null,
+      page: null,
+    });
     inputRef.current?.focus();
+  };
+
+  const handleBookmarkedChange = (
+    universityId: number,
+    bookmarked: boolean,
+  ) => {
+    queryClient.setQueryData<UniversityDirectoryItem[]>(
+      ["search", query, sortBy],
+      (current) =>
+        current?.map((item) =>
+          item.universityId === universityId
+            ? { ...item, isBookmarked: bookmarked }
+            : item,
+        ),
+    );
   };
 
   const handleToggleCompare = (universityId: number) => {
@@ -117,13 +140,21 @@ export function SearchForm() {
     });
   };
 
-  const hasActiveFilters = Boolean(query.trim() || sortBy);
-  const totalResults = universities?.length ?? 0;
+  const savedCount =
+    universities?.filter((uni) => uni.isBookmarked).length ?? 0;
+  const filteredBySaved = saved
+    ? (universities?.filter((uni) => uni.isBookmarked) ?? [])
+    : (universities ?? []);
+
+  const hasActiveFilters = Boolean(query.trim() || sortBy || saved);
+  const totalResults = filteredBySaved.length;
   const totalPages = Math.max(1, Math.ceil(totalResults / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const startIdx = (safePage - 1) * PAGE_SIZE;
-  const visibleUniversities =
-    universities?.slice(startIdx, startIdx + PAGE_SIZE) ?? [];
+  const visibleUniversities = filteredBySaved.slice(
+    startIdx,
+    startIdx + PAGE_SIZE,
+  );
 
   return (
     <div className="flex w-full flex-col gap-8">
@@ -253,37 +284,80 @@ export function SearchForm() {
         </Alert>
       )}
 
+      {/* Directory Filter Summary Bar */}
+      {!isLoading && !isError && universities && universities.length > 0 && (
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+          <span className="text-sm font-medium text-foreground tabular-nums">
+            {totalResults} {totalResults === 1 ? "campus" : "campuses"}
+          </span>
+
+          <fieldset
+            aria-label="Directory scope"
+            className="m-0 inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/40 p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={!saved}
+              onClick={() => void setSearchState({ saved: null, page: null })}
+              className={cn(
+                "cursor-pointer rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+                !saved
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              All ({universities.length})
+            </button>
+            <button
+              type="button"
+              aria-pressed={saved}
+              onClick={() => void setSearchState({ saved: true, page: null })}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap tabular-nums transition-[color,background-color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+                saved
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Bookmark className="size-3" aria-hidden="true" />
+              Saved ({savedCount})
+            </button>
+          </fieldset>
+        </div>
+      )}
+
       {/* No Results Found */}
-      {universities !== undefined &&
-        universities.length === 0 &&
-        !isLoading && (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
+      {universities !== undefined && totalResults === 0 && !isLoading && (
+        <Empty className="bg-card/50">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              {saved ? (
+                <Bookmark aria-hidden="true" />
+              ) : (
                 <Search aria-hidden="true" />
-              </EmptyMedia>
-              <EmptyTitle>No universities found</EmptyTitle>
-              <EmptyDescription>
-                No universities match your current search criteria. Try clearing
-                your search or adjusting your filters.
-              </EmptyDescription>
-            </EmptyHeader>
-            {hasActiveFilters && (
-              <EmptyContent>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleClearAll}
-                >
-                  Clear filters
-                </Button>
-              </EmptyContent>
-            )}
-          </Empty>
-        )}
+              )}
+            </EmptyMedia>
+            <EmptyTitle>
+              {saved ? "No saved universities yet" : "No universities found"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {saved
+                ? "Bookmark any campus card to keep your shortlist in one place."
+                : "No universities match your current search criteria. Try clearing your search or adjusting your filters."}
+            </EmptyDescription>
+          </EmptyHeader>
+          {hasActiveFilters && (
+            <EmptyContent>
+              <Button type="button" variant="outline" onClick={handleClearAll}>
+                {saved ? "Show all campuses" : "Clear filters"}
+              </Button>
+            </EmptyContent>
+          )}
+        </Empty>
+      )}
 
       {/* Uni Cards */}
-      {universities && universities.length > 0 && (
+      {totalResults > 0 && (
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {visibleUniversities.map((uni) => (
@@ -293,6 +367,7 @@ export function SearchForm() {
                 isCompared={compareIds.includes(uni.universityId)}
                 compareDisabled={compareIds.length >= 3}
                 onToggleCompare={handleToggleCompare}
+                onBookmarkedChange={handleBookmarkedChange}
               />
             ))}
           </div>

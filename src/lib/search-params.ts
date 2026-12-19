@@ -1,5 +1,6 @@
 import {
   parseAsArrayOf,
+  parseAsBoolean,
   parseAsInteger,
   parseAsString,
   parseAsStringLiteral,
@@ -11,6 +12,7 @@ export type UniSortOption = (typeof UNI_SORT_OPTIONS)[number];
 export const uniSearchParams = {
   query: parseAsString.withDefault(""),
   sortBy: parseAsStringLiteral(UNI_SORT_OPTIONS),
+  saved: parseAsBoolean.withDefault(false),
   page: parseAsInteger.withDefault(1),
 };
 

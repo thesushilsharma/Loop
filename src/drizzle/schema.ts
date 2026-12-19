@@ -128,6 +128,27 @@ export const reviewVotes = pgTable(
   ],
 );
 
+// Private per-user campus bookmarks table
+export const bookmarks = pgTable(
+  "bookmarks",
+  {
+    bookmarkId: serial("bookmark_id").primaryKey(),
+    authId: text("auth_Id")
+      .notNull()
+      .references(() => users.authId, { onDelete: "cascade" }),
+    universityId: integer("university_id")
+      .notNull()
+      .references(() => universities.universityId, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("user_university_bookmark_idx").on(
+      table.authId,
+      table.universityId,
+    ),
+  ],
+);
+
 // Posts table
 export const posts = pgTable(
   "posts",
@@ -305,6 +326,17 @@ export const reviewVotesRelations = relations(reviewVotes, ({ one }) => ({
   }),
   user: one(users, {
     fields: [reviewVotes.authId],
+    references: [users.authId],
+  }),
+}));
+
+export const bookmarksRelations = relations(bookmarks, ({ one }) => ({
+  university: one(universities, {
+    fields: [bookmarks.universityId],
+    references: [universities.universityId],
+  }),
+  user: one(users, {
+    fields: [bookmarks.authId],
     references: [users.authId],
   }),
 }));
