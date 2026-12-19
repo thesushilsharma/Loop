@@ -1,60 +1,18 @@
 import { Suspense } from "react";
-import {
-  type DashboardActivityItem,
-  type DashboardUniversityItem,
-  DashboardView,
-} from "@/components/dashboard-view";
+import { DashboardView } from "@/components/dashboard-view";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getDashboardData } from "@/drizzle/queries/dashboard";
 import { verifySession } from "@/lib/auth/session";
-
-const recentActivity: DashboardActivityItem[] = [
-  {
-    text: "Your review of MIT was upvoted 12 times",
-    time: "2h ago",
-    type: "upvote",
-  },
-  {
-    text: "John reviewed Stanford University",
-    time: "2h ago",
-    type: "review",
-  },
-  {
-    text: "New discussion: 'Best CS programs in the US'",
-    time: "2h ago",
-    type: "discussion",
-  },
-  {
-    text: "Sarah commented on your review",
-    time: "2h ago",
-    type: "comment",
-  },
-  {
-    text: "New reply to your Stanford discussion thread",
-    time: "5h ago",
-    type: "reply",
-  },
-  {
-    text: "Your question about Harvard received 3 answers",
-    time: "1d ago",
-    type: "answer",
-  },
-];
-
-const universities: DashboardUniversityItem[] = [
-  { name: "Harvard", rating: 4.8, reviews: 1250 },
-  { name: "MIT", rating: 4.9, reviews: 980 },
-  { name: "Stanford", rating: 4.7, reviews: 890 },
-  { name: "Oxford", rating: 4.6, reviews: 760 },
-  { name: "Cambridge", rating: 4.7, reviews: 850 },
-  { name: "Yale", rating: 4.5, reviews: 720 },
-];
 
 async function DashboardGate() {
   await verifySession();
+  const data = await getDashboardData();
+
   return (
     <DashboardView
-      recentActivity={recentActivity}
-      universities={universities}
+      stats={data.stats}
+      recentActivity={data.recentActivity}
+      universities={data.universities}
     />
   );
 }
@@ -65,7 +23,12 @@ export default function Dashboard() {
       fallback={
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
           <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-40 w-full rounded-xl" />
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {["k1", "k2", "k3", "k4"].map((key) => (
+              <Skeleton key={key} className="h-24 w-full rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-64 w-full rounded-xl" />
         </div>
       }
     >

@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +52,71 @@ const accountNavItems = [
   { href: "/account/leaderboard", label: "Leaderboard" },
 ];
 
+type NavItem = { href: string; label: string };
+
+function isNavItemActive(href: string, pathname: string | null): boolean {
+  if (!pathname || href.startsWith("/#")) return false;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function HeaderNavLinksList({
+  items,
+  pathname,
+  variant,
+  onNavigate,
+}: {
+  items: ReadonlyArray<NavItem>;
+  pathname: string | null;
+  variant: "desktop" | "mobile";
+  onNavigate?: () => void;
+}) {
+  return (
+    <>
+      {items.map((item) => {
+        const isActive = isNavItemActive(item.href, pathname);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={isActive ? "page" : undefined}
+            onClick={onNavigate}
+            className={cn(
+              variant === "desktop"
+                ? "rounded-lg px-3 py-1.5 text-sm font-medium tracking-[-0.005em] transition-[color,background-color,transform] duration-150 ease-out outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
+                : "rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.98]",
+              isActive
+                ? "bg-accent text-accent-foreground"
+                : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground",
+            )}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+function ActiveHeaderNavLinks({
+  items,
+  variant,
+  onNavigate,
+}: {
+  items: ReadonlyArray<NavItem>;
+  variant: "desktop" | "mobile";
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+  return (
+    <HeaderNavLinksList
+      items={items}
+      pathname={pathname}
+      variant={variant}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
 const Header = ({
   isAuthenticated,
   user,
@@ -59,15 +124,11 @@ const Header = ({
   isAuthenticated: boolean;
   user: AppUser | null;
 }) => {
-  const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const navItems = isAuthenticated ? accountNavItems : publicNavItems;
-  const isNavItemActive = (href: string) =>
-    !href.startsWith("/#") &&
-    (pathname === href || pathname.startsWith(`${href}/`));
 
   const { firstName, lastName } = splitUserName(user?.name);
   const initials = getInitials(firstName, lastName, user?.email ?? undefined);
@@ -186,24 +247,17 @@ const Header = ({
         {/* Desktop Navigation */}
         <nav aria-label="Primary" className="hidden items-center gap-3 lg:flex">
           <div className="flex items-center gap-1">
-            {navItems.map((item) => {
-              const isActive = isNavItemActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "rounded-lg px-3 py-1.5 text-sm font-medium tracking-[-0.005em] transition-[color,background-color,transform] duration-150 ease-out outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]",
-                    isActive
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+            <Suspense
+              fallback={
+                <HeaderNavLinksList
+                  items={navItems}
+                  pathname={null}
+                  variant="desktop"
+                />
+              }
+            >
+              <ActiveHeaderNavLinks items={navItems} variant="desktop" />
+            </Suspense>
           </div>
           <Separator orientation="vertical" className="mx-1 h-4 shrink-0" />
           <div className="flex items-center gap-2">
@@ -237,25 +291,21 @@ const Header = ({
                 aria-label="Mobile navigation"
                 className="mt-4 flex flex-col gap-1.5"
               >
-                {navItems.map((item) => {
-                  const isActive = isNavItemActive(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-current={isActive ? "page" : undefined}
-                      className={cn(
-                        "rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.98]",
-                        isActive
-                          ? "bg-accent text-accent-foreground"
-                          : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground",
-                      )}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
+                <Suspense
+                  fallback={
+                    <HeaderNavLinksList
+                      items={navItems}
+                      pathname={null}
+                      variant="mobile"
+                    />
+                  }
+                >
+                  <ActiveHeaderNavLinks
+                    items={navItems}
+                    variant="mobile"
+                    onNavigate={() => setIsOpen(false)}
+                  />
+                </Suspense>
                 <Separator className="my-2" />
                 <div className="flex flex-col gap-3">
                   {isAuthenticated ? (
