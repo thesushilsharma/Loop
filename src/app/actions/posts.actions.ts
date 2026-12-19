@@ -2,7 +2,13 @@
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { withRlsDb } from "@/drizzle/db";
-import { comments, posts, postVotes, users } from "@/drizzle/schema";
+import {
+  comments,
+  commentVotes,
+  posts,
+  postVotes,
+  users,
+} from "@/drizzle/schema";
 import { requireAuthUser } from "@/lib/auth/session";
 import {
   type CampusTopicId,
@@ -30,8 +36,11 @@ export interface UniversityDiscussionItem {
 export interface DiscussionReplyItem {
   id: number;
   postId: number;
+  parentCommentId: number | null;
   content: string;
   created_at: Date;
+  voteCount: number;
+  hasUpvoted: boolean;
   isOwner: boolean;
   isVerifiedStudent: boolean;
   authorHandle: string;
@@ -152,6 +161,7 @@ export async function getDiscussionReplies(
           id: comments.commentId,
           authId: comments.authId,
           postId: comments.postId,
+          parentCommentId: comments.parentCommentId,
           content: comments.content,
           created_at: comments.createdAt,
           authorName: users.name,
@@ -162,12 +172,46 @@ export async function getDiscussionReplies(
         .where(and(eq(comments.postId, postId)))
         .orderBy(asc(comments.createdAt), asc(comments.commentId));
 
-      return rows.map(({ authId, authorName, authorEmail, ...reply }) => ({
-        ...reply,
-        isOwner: authId === user.id,
-        isVerifiedStudent: isVerifiedCampusEmail(authorEmail),
-        authorHandle: authorName?.trim() || "student",
-      }));
+      if (rows.length === 0) {
+        return [];
+      }
+
+      const commentIds = rows.map((row) => row.id);
+      const voteRows = await tx
+        .select({
+          commentId: commentVotes.commentId,
+          upvotes: sql<number>`COUNT(*) FILTER (WHERE ${commentVotes.isUpvote} = true)`,
+          downvotes: sql<number>`COUNT(*) FILTER (WHERE ${commentVotes.isUpvote} = false)`,
+          hasUpvoted: sql<boolean>`COALESCE(BOOL_OR(${commentVotes.authId} = ${user.id} AND ${commentVotes.isUpvote} = true), false)`,
+        })
+        .from(commentVotes)
+        .where(inArray(commentVotes.commentId, commentIds))
+        .groupBy(commentVotes.commentId);
+
+      const voteMap = new Map<
+        number,
+        { voteCount: number; hasUpvoted: boolean }
+      >();
+      for (const vote of voteRows) {
+        const up = Number(vote.upvotes) || 0;
+        const down = Number(vote.downvotes) || 0;
+        voteMap.set(vote.commentId, {
+          voteCount: up - down,
+          hasUpvoted: Boolean(vote.hasUpvoted),
+        });
+      }
+
+      return rows.map(({ authId, authorName, authorEmail, ...reply }) => {
+        const voteSummary = voteMap.get(reply.id);
+        return {
+          ...reply,
+          voteCount: voteSummary?.voteCount ?? 0,
+          hasUpvoted: voteSummary?.hasUpvoted ?? false,
+          isOwner: authId === user.id,
+          isVerifiedStudent: isVerifiedCampusEmail(authorEmail),
+          authorHandle: authorName?.trim() || "student",
+        };
+      });
     });
   } catch (error) {
     console.error(`Error fetching replies for discussion ${postId}:`, error);

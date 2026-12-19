@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { withRlsDb } from "@/drizzle/db";
-import { comments, posts, postVotes } from "@/drizzle/schema";
+import { comments, commentVotes, posts, postVotes } from "@/drizzle/schema";
 import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
 import { parseCampusTopic } from "@/lib/campus-topics";
 
@@ -225,6 +225,7 @@ export async function deleteDiscussion(
 export async function replyToDiscussion(
   postId: number,
   content: string,
+  parentCommentId?: number | null,
 ): Promise<DiscussionActionResult> {
   const user = await getCurrentUser();
   if (!user?.id) {
@@ -236,6 +237,17 @@ export async function replyToDiscussion(
 
   if (!Number.isInteger(postId) || postId <= 0) {
     return { success: false, error: "Invalid discussion." };
+  }
+
+  const parsedParentId =
+    parentCommentId === undefined || parentCommentId === null
+      ? null
+      : Number(parentCommentId);
+  if (
+    parsedParentId !== null &&
+    (!Number.isInteger(parsedParentId) || parsedParentId <= 0)
+  ) {
+    return { success: false, error: "Invalid parent comment." };
   }
 
   const trimmed = content?.trim();
@@ -262,8 +274,25 @@ export async function replyToDiscussion(
         return { error: "Discussion not found." as const };
       }
 
+      if (parsedParentId !== null) {
+        const parentComment = await tx
+          .select({ commentId: comments.commentId })
+          .from(comments)
+          .where(
+            and(
+              eq(comments.commentId, parsedParentId),
+              eq(comments.postId, postId),
+            ),
+          );
+
+        if (parentComment.length === 0) {
+          return { error: "Parent reply not found in this thread." as const };
+        }
+      }
+
       await tx.insert(comments).values({
         postId,
+        parentCommentId: parsedParentId,
         authId: user.id,
         content: trimmed,
       });
@@ -281,6 +310,107 @@ export async function replyToDiscussion(
   } catch (err) {
     console.error("Failed to reply to discussion", err);
     return { success: false, error: "Failed to post reply." };
+  }
+}
+
+export async function toggleReplyVote(
+  commentId: number,
+): Promise<ToggleDiscussionVoteResult> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return {
+      success: false,
+      error: "You must be signed in to vote on replies.",
+    };
+  }
+
+  if (!Number.isInteger(commentId) || commentId <= 0) {
+    return { success: false, error: "Invalid reply." };
+  }
+
+  try {
+    const result = await withRlsDb({ userId: user.id }, async (tx) => {
+      await ensureAppUserInTx(tx, user);
+
+      const commentRow = await tx
+        .select({ postId: comments.postId })
+        .from(comments)
+        .where(eq(comments.commentId, commentId));
+
+      if (commentRow.length === 0) {
+        return { error: "Reply not found." as const };
+      }
+
+      const postId = commentRow[0].postId;
+      const existing = await tx
+        .select({
+          voteId: commentVotes.voteId,
+          isUpvote: commentVotes.isUpvote,
+        })
+        .from(commentVotes)
+        .where(
+          and(
+            eq(commentVotes.commentId, commentId),
+            eq(commentVotes.authId, user.id),
+          ),
+        );
+
+      let voted: boolean;
+      if (existing.length > 0 && existing[0].isUpvote) {
+        await tx
+          .delete(commentVotes)
+          .where(
+            and(
+              eq(commentVotes.commentId, commentId),
+              eq(commentVotes.authId, user.id),
+            ),
+          );
+        voted = false;
+      } else if (existing.length > 0) {
+        await tx
+          .update(commentVotes)
+          .set({ isUpvote: true })
+          .where(
+            and(
+              eq(commentVotes.commentId, commentId),
+              eq(commentVotes.authId, user.id),
+            ),
+          );
+        voted = true;
+      } else {
+        await tx.insert(commentVotes).values({
+          commentId,
+          authId: user.id,
+          isUpvote: true,
+        });
+        voted = true;
+      }
+
+      const post = await tx
+        .select({ universityId: posts.universityId })
+        .from(posts)
+        .where(eq(posts.postId, postId));
+
+      return {
+        error: null,
+        voted,
+        postId,
+        universityId: post[0]?.universityId ?? null,
+      };
+    });
+
+    if (result.error) {
+      return { success: false, error: result.error };
+    }
+
+    if (result.universityId) {
+      revalidatePath(`/account/uni/${result.universityId}`);
+    }
+    revalidatePath(`/account/suggest/${result.postId}`);
+    return { success: true, voted: result.voted };
+  } catch (err) {
+    console.error("Failed to toggle reply vote", err);
+    return { success: false, error: "Failed to update reply vote." };
   }
 }
 

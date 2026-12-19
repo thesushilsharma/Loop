@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowUp,
@@ -12,14 +12,10 @@ import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import {
   deleteDiscussion,
-  deleteDiscussionReply,
-  replyToDiscussion,
   toggleDiscussionVote,
 } from "@/app/actions/postDiscussion";
-import {
-  getDiscussionReplies,
-  type UniversityDiscussionItem,
-} from "@/app/actions/posts.actions";
+import type { UniversityDiscussionItem } from "@/app/actions/posts.actions";
+import { DiscussionThreadReplies } from "@/components/discussion-thread-replies";
 import { TopicChipSelector } from "@/components/topic-chip-selector";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -42,8 +38,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { useDiscussions } from "@/hooks/useDiscussions";
 import { CAMPUS_TOPIC_MAP, type CampusTopicId } from "@/lib/campus-topics";
 import {
@@ -53,8 +47,6 @@ import {
 import { cn, formatCountLabel, formatSafeDate, getInitials } from "@/lib/utils";
 import { PostForm } from "./post-form";
 
-const MAX_REPLY_LENGTH = 1000;
-
 const DISCUSSION_SORT_LABELS: ReadonlyArray<{
   id: DiscussionSortOption;
   label: string;
@@ -62,232 +54,6 @@ const DISCUSSION_SORT_LABELS: ReadonlyArray<{
   { id: "recent", label: "Newest" },
   { id: "top", label: "Most Voted" },
 ];
-
-function DiscussionThreadReplies({
-  postId,
-  universityId,
-}: {
-  postId: number;
-  universityId: string;
-}) {
-  const queryClient = useQueryClient();
-  const [replyText, setReplyText] = useState("");
-  const [replyError, setReplyError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [deletingReplyId, setDeletingReplyId] = useState<number | null>(null);
-
-  const {
-    data: replies,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: ["discussion-replies", postId],
-    queryFn: () => getDiscussionReplies(postId),
-    staleTime: 30000,
-  });
-
-  const handleReplySubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = replyText.trim();
-    if (!trimmed) {
-      setReplyError("Reply cannot be empty.");
-      return;
-    }
-
-    setReplyError(null);
-    setIsSubmitting(true);
-
-    try {
-      const result = await replyToDiscussion(postId, trimmed);
-      if (!result.success) {
-        setReplyError(result.error ?? "Failed to post reply.");
-        return;
-      }
-
-      setReplyText("");
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["discussion-replies", postId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["discussions", universityId],
-        }),
-      ]);
-    } catch {
-      setReplyError("Failed to post reply.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteReply = async (commentId: number) => {
-    setReplyError(null);
-    setDeletingReplyId(commentId);
-
-    try {
-      const result = await deleteDiscussionReply(commentId);
-      if (!result.success) {
-        setReplyError(result.error ?? "Failed to delete reply.");
-        return;
-      }
-
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["discussion-replies", postId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["discussions", universityId],
-        }),
-      ]);
-    } catch {
-      setReplyError("Failed to delete reply.");
-    } finally {
-      setDeletingReplyId(null);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-4 border-t bg-muted/20 px-6 py-4">
-      {isLoading && (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-14 w-full rounded-lg" />
-        </div>
-      )}
-
-      {isError && (
-        <Alert variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertDescription>Failed to load replies.</AlertDescription>
-        </Alert>
-      )}
-
-      {!isLoading && !isError && replies?.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          No replies yet. Share an answer or follow-up below.
-        </p>
-      )}
-
-      {!isLoading && !isError && replies && replies.length > 0 && (
-        <div className="flex flex-col gap-3">
-          {replies.map((reply) => (
-            <div
-              key={reply.id}
-              className="flex flex-col gap-2 rounded-lg border bg-card px-4 py-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Avatar className="size-6 shrink-0">
-                    <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
-                      {getInitials(undefined, undefined, reply.authorHandle)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span
-                    dir="auto"
-                    className="min-w-0 truncate text-xs font-medium text-foreground"
-                  >
-                    @{reply.authorHandle}
-                  </span>
-                  {reply.isVerifiedStudent && (
-                    <Badge
-                      variant="secondary"
-                      className="gap-1 px-1.5 py-0 text-[10px] font-medium"
-                    >
-                      <CheckCircle2
-                        className="size-2.5 text-success"
-                        aria-hidden="true"
-                      />
-                      Verified Campus
-                    </Badge>
-                  )}
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
-                    · {formatSafeDate(reply.created_at)}
-                  </span>
-                </div>
-
-                {reply.isOwner && (
-                  <ConfirmDeleteButton
-                    label="Delete reply"
-                    onConfirm={() => handleDeleteReply(reply.id)}
-                    disabled={deletingReplyId === reply.id}
-                  />
-                )}
-              </div>
-
-              <p
-                dir="auto"
-                className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
-              >
-                {reply.content}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <form onSubmit={handleReplySubmit} className="flex flex-col gap-2">
-        <Textarea
-          aria-label="Write a reply"
-          rows={2}
-          maxLength={MAX_REPLY_LENGTH}
-          value={replyText}
-          onChange={(event) => {
-            setReplyText(event.target.value);
-            if (replyError) setReplyError(null);
-          }}
-          placeholder="Write a reply…"
-          disabled={isSubmitting}
-          aria-invalid={Boolean(replyError)}
-          className="min-h-16 resize-none bg-background"
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-h-5 min-w-0 flex-1">
-            {replyError ? (
-              <p
-                role="alert"
-                className="text-xs leading-5 text-destructive wrap-anywhere"
-              >
-                {replyError}
-              </p>
-            ) : (
-              <span className="text-xs leading-5 text-muted-foreground tabular-nums">
-                {replyText.length}/{MAX_REPLY_LENGTH}
-              </span>
-            )}
-          </div>
-
-          <Button
-            type="submit"
-            size="sm"
-            disabled={isSubmitting}
-            className="rounded-full px-4"
-          >
-            <span className="grid items-center">
-              <span
-                className={cn(
-                  "col-start-1 row-start-1 inline-flex items-center justify-center transition-opacity duration-150 ease-out",
-                  isSubmitting ? "invisible opacity-0" : "visible opacity-100",
-                )}
-              >
-                Reply
-              </span>
-              <span
-                aria-hidden={!isSubmitting}
-                className={cn(
-                  "col-start-1 row-start-1 inline-flex items-center justify-center gap-1.5 transition-opacity duration-150 ease-out",
-                  isSubmitting ? "visible opacity-100" : "invisible opacity-0",
-                )}
-              >
-                <Spinner aria-hidden="true" />
-                Replying…
-              </span>
-            </span>
-          </Button>
-        </div>
-      </form>
-    </div>
-  );
-}
 
 export function Discussions({ universityId }: { universityId: string }) {
   const queryClient = useQueryClient();

@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   doublePrecision,
   index,
@@ -162,12 +163,21 @@ export const comments = pgTable(
       .references(() => posts.postId, {
         onDelete: "cascade",
       }),
+    parentCommentId: integer("parent_comment_id").references(
+      (): AnyPgColumn => comments.commentId,
+      {
+        onDelete: "cascade",
+      },
+    ),
     content: text("content").notNull(),
     votes: integer("votes").notNull().default(0),
     createdAt,
     updatedAt,
   },
-  (table) => [index("user_comment_idx").on(table.authId)],
+  (table) => [
+    index("user_comment_idx").on(table.authId),
+    index("comment_parent_idx").on(table.parentCommentId),
+  ],
 );
 
 // Suggestion post votes table

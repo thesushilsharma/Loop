@@ -1,6 +1,7 @@
 import "server-only";
 
 import { eq } from "drizzle-orm";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -18,6 +19,9 @@ export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
   if (!hasNeonAuthCookie) {
     return null;
   }
+
+  // Defer session JWT verification (`new Date()` check inside `@neon/auth`) past runtime prerendering.
+  await io();
 
   const { data: session } = await auth.getSession();
   const user = session?.user;
