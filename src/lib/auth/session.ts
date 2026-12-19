@@ -98,17 +98,3 @@ export async function ensureAppUserInTx(
 export async function ensureAppUser(user: AppUser): Promise<void> {
   await withRlsDb({ userId: user.id }, (tx) => ensureAppUserInTx(tx, user));
 }
-
-/**
- * Maps string user IDs to a deterministic positive 31-bit integer for legacy
- * integer `auth_Id` columns (`uni-comments`, `uni-replies`, `uni-votes`).
- */
-export function getLegacyNumericAuthId(authId: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < authId.length; i++) {
-    hash ^= authId.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const positive = hash & 0x7fffffff;
-  return positive === 0 ? 1 : positive;
-}

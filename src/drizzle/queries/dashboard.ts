@@ -7,6 +7,7 @@ import {
 } from "@/components/reputation-badge";
 import { withRlsDb } from "@/drizzle/db";
 import {
+  bookmarks,
   comments,
   posts,
   reviews,
@@ -79,12 +80,22 @@ export interface DashboardContributorSpotlight {
   isSelf: boolean;
 }
 
+export interface DashboardSavedUniversity {
+  universityId: number;
+  title: string;
+  region: string;
+  country: string;
+  studentCount: string | null;
+  rating: number;
+}
+
 export interface DashboardData {
   stats: DashboardStats;
   overview: DashboardOverview;
   topContributors: DashboardContributorSpotlight[];
   recentActivity: DashboardActivityItem[];
   universities: DashboardUniversityItem[];
+  savedUniversities: DashboardSavedUniversity[];
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
@@ -100,6 +111,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       reviewCounts,
       postCounts,
       commentCounts,
+      savedRows,
     ] = await Promise.all([
       tx
         .select({
@@ -196,6 +208,24 @@ export async function getDashboardData(): Promise<DashboardData> {
         })
         .from(comments)
         .groupBy(comments.authId),
+      tx
+        .select({
+          universityId: universities.universityId,
+          title: universities.title,
+          region: universities.region,
+          country: universities.country,
+          studentCount: universities.studentCount,
+          catalogRating: universities.catalogRating,
+          bookmarkedAt: bookmarks.createdAt,
+        })
+        .from(bookmarks)
+        .innerJoin(
+          universities,
+          eq(bookmarks.universityId, universities.universityId),
+        )
+        .where(eq(bookmarks.authId, user.id))
+        .orderBy(desc(bookmarks.createdAt))
+        .limit(6),
     ]);
 
     const pointsByUser = new Map<string, number>();
@@ -381,6 +411,13 @@ export async function getDashboardData(): Promise<DashboardData> {
 
     activityTimeline.sort((a, b) => b.timestamp - a.timestamp);
 
+    const ratingByUniversityId = new Map<number, number>(
+      trendingRows.map((row) => [
+        row.universityId,
+        Number(row.averageRating ?? 0),
+      ]),
+    );
+
     return {
       stats: {
         myReviewsCount,
@@ -410,6 +447,16 @@ export async function getDashboardData(): Promise<DashboardData> {
         rating: Number(uni.averageRating ?? 0),
         reviews: Number(uni.reviewCount ?? 0),
         href: `/account/uni/${uni.universityId}`,
+      })),
+      savedUniversities: savedRows.map((row) => ({
+        universityId: row.universityId,
+        title: row.title,
+        region: row.region,
+        country: row.country,
+        studentCount: row.studentCount,
+        rating:
+          ratingByUniversityId.get(row.universityId) ??
+          Number(row.catalogRating ?? 0),
       })),
     };
   });

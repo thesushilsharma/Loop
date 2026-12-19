@@ -4,12 +4,14 @@ import {
   Activity,
   ArrowUpRight,
   Award,
+  Bookmark,
   CheckCircle2,
   Circle,
   Compass,
   GraduationCap,
   MapPin,
   MessageSquare,
+  Scale,
   Search,
   Sparkles,
   Star,
@@ -51,11 +53,13 @@ import type {
   DashboardActivityItem,
   DashboardContributorSpotlight,
   DashboardOverview,
+  DashboardSavedUniversity,
   DashboardStats,
   DashboardUniversityItem,
 } from "@/drizzle/queries/dashboard";
 import { splitUserName } from "@/lib/auth/types";
 import {
+  getCampusTierId,
   SENTIMENT_TIER_MAP,
   type SentimentTierId,
 } from "@/lib/sentiment-tiers";
@@ -71,6 +75,7 @@ export type {
   DashboardActivityItem,
   DashboardContributorSpotlight,
   DashboardOverview,
+  DashboardSavedUniversity,
   DashboardStats,
   DashboardUniversityItem,
 };
@@ -122,6 +127,7 @@ export function DashboardView({
   topContributors,
   recentActivity,
   universities,
+  savedUniversities = [],
 }: {
   quickActions?: DashboardAction[];
   stats?: DashboardStats;
@@ -129,6 +135,7 @@ export function DashboardView({
   topContributors?: DashboardContributorSpotlight[];
   recentActivity: DashboardActivityItem[];
   universities: DashboardUniversityItem[];
+  savedUniversities?: DashboardSavedUniversity[];
 }) {
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
 
@@ -804,6 +811,117 @@ export function DashboardView({
           </CardContent>
         </Card>
       </div>
+
+      {/* Saved Campuses Shortlist */}
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Bookmark className="size-4 text-primary" aria-hidden="true" />
+              <h2>Saved Campuses</h2>
+            </CardTitle>
+            <CardDescription>
+              Your private bookmarked shortlist synced across the directory.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {savedUniversities.length >= 2 && (
+              <Button
+                size="sm"
+                variant="outline"
+                render={
+                  <Link
+                    href={`/account/compare?ids=${savedUniversities
+                      .slice(0, 3)
+                      .map((u) => u.universityId)
+                      .join(",")}`}
+                  />
+                }
+                nativeButton={false}
+              >
+                <Scale data-icon="inline-start" aria-hidden="true" />
+                Compare Saved
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              render={<Link href="/account/uni?saved=true" />}
+              nativeButton={false}
+            >
+              Manage shortlist
+              <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {savedUniversities.length === 0 ? (
+            <Empty className="bg-muted/20 py-6">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Bookmark aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>No saved campuses yet</EmptyTitle>
+                <EmptyDescription>
+                  Tap the bookmark icon on any university card to pin your
+                  shortlist here.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<Link href="/account/uni" />}
+                  nativeButton={false}
+                >
+                  Browse Universities
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {savedUniversities.map((uni) => {
+                const tier = SENTIMENT_TIER_MAP[getCampusTierId(uni.rating)];
+                return (
+                  <Link
+                    key={uni.universityId}
+                    href={`/account/uni/${uni.universityId}`}
+                    className="group flex flex-col gap-2 rounded-lg border border-border p-4 transition-[border-color,box-shadow,transform] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.985]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3
+                        dir="auto"
+                        className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold text-foreground wrap-anywhere transition-colors group-hover:text-primary"
+                      >
+                        {uni.title}
+                      </h3>
+                      {uni.rating > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 gap-1 text-[11px] tabular-nums"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full"
+                            style={{ backgroundColor: tier.color }}
+                          />
+                          {tier.label}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="size-3 shrink-0" aria-hidden="true" />
+                      <span dir="auto" className="truncate">
+                        {uni.region}, {uni.country}
+                      </span>
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

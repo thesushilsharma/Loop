@@ -15,6 +15,7 @@ async function DashboardGate() {
       topContributors={data.topContributors}
       recentActivity={data.recentActivity}
       universities={data.universities}
+      savedUniversities={data.savedUniversities}
     />
   );
 }
