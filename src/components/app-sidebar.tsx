@@ -137,7 +137,7 @@ export function AppSidebar({ user }: { user: AppUser | null }) {
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-2xs">
                 <GraduationCap className="size-4" aria-hidden="true" />
               </div>
-              <div className="grid flex-1 text-left leading-tight">
+              <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span
                   translate="no"
                   className="truncate text-sm font-bold tracking-tight"
@@ -212,7 +212,7 @@ export function AppSidebar({ user }: { user: AppUser | null }) {
                     {initials}
                   </AvatarFallback>
                 </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="truncate font-medium">
                     {fullName || "Student"}
                   </span>
@@ -223,7 +223,7 @@ export function AppSidebar({ user }: { user: AppUser | null }) {
                   )}
                 </div>
                 <ChevronsUpDown
-                  className="ml-auto size-4 shrink-0 text-muted-foreground"
+                  className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
                   aria-hidden="true"
                 />
               </DropdownMenuTrigger>
