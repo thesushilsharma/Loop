@@ -6,6 +6,7 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { postDiscussion } from "@/app/actions/postDiscussion";
+import { TopicChipSelector } from "@/components/topic-chip-selector";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth/client";
 import { splitUserName } from "@/lib/auth/types";
+import { CAMPUS_TOPIC_IDS, type CampusTopicId } from "@/lib/campus-topics";
 import { toFieldErrors } from "@/lib/form-utils";
 import { getInitials } from "@/lib/utils";
 
@@ -41,6 +43,7 @@ const discussionSchema = z.object({
       MAX_TITLE_LENGTH,
       `Title must be ${MAX_TITLE_LENGTH} characters or less`,
     ),
+  topic: z.enum(CAMPUS_TOPIC_IDS).nullable(),
   content: z
     .string()
     .trim()
@@ -65,6 +68,7 @@ export function PostForm({ universityId }: { universityId: string }) {
   const form = useForm({
     defaultValues: {
       title: "",
+      topic: null as CampusTopicId | null,
       content: "",
     },
     validators: {
@@ -76,6 +80,9 @@ export function PostForm({ universityId }: { universityId: string }) {
       const formData = new FormData();
       formData.append("universityId", universityId);
       formData.append("title", value.title.trim());
+      if (value.topic) {
+        formData.append("topic", value.topic);
+      }
       formData.append("content", value.content.trim());
 
       const result = await postDiscussion(undefined, formData);
@@ -237,6 +244,26 @@ export function PostForm({ universityId }: { universityId: string }) {
                     </Field>
                   );
                 }}
+              </form.Field>
+
+              <form.Field name="topic">
+                {(field) => (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Topic (optional)
+                    </span>
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(isSubmitting) => (
+                        <TopicChipSelector
+                          label="Discussion topic"
+                          selectedTopic={field.state.value}
+                          onSelectTopic={(topic) => field.handleChange(topic)}
+                          disabled={isSubmitting}
+                        />
+                      )}
+                    </form.Subscribe>
+                  </div>
+                )}
               </form.Field>
 
               {submitResult?.message && (

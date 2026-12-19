@@ -6,6 +6,7 @@ import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { deleteReview, toggleReviewHelpful } from "@/app/actions/reviews";
 import type { UniversityReviewItem } from "@/app/actions/reviews.actions";
+import { TopicChipSelector } from "@/components/topic-chip-selector";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/sentiment-meter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useReviews } from "@/hooks/useReviews";
+import { CAMPUS_TOPIC_MAP, type CampusTopicId } from "@/lib/campus-topics";
 import { type ReviewSortOption, reviewSearchParams } from "@/lib/search-params";
 import {
   getReviewTierId,
@@ -62,7 +64,7 @@ export function UniReviews({
 }) {
   const queryClient = useQueryClient();
   const { data: reviews, isLoading, isError } = useReviews(universityId);
-  const [{ tier: activeTier, sort }, setReviewQuery] =
+  const [{ tier: activeTier, topic: activeTopic, sort }, setReviewQuery] =
     useQueryStates(reviewSearchParams);
   const [votingId, setVotingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -95,21 +97,28 @@ export function UniReviews({
   const filteredReviews = useMemo(() => {
     if (!reviews) return [];
 
-    const filtered = activeTier
-      ? reviews.filter(
-          (review) => getReviewTierId(review.rating) === activeTier,
-        )
-      : reviews;
+    const filtered = reviews.filter((review) => {
+      if (activeTier && getReviewTierId(review.rating) !== activeTier) {
+        return false;
+      }
+      if (activeTopic && review.topic !== activeTopic) {
+        return false;
+      }
+      return true;
+    });
 
     if (sort === "helpful") {
       return [...filtered].sort((a, b) => b.votes - a.votes || b.id - a.id);
     }
 
     return filtered;
-  }, [reviews, activeTier, sort]);
+  }, [reviews, activeTier, activeTopic, sort]);
 
   const activeTierConfig = activeTier
     ? SENTIMENT_TIER_MAP[activeTier as SentimentTierId]
+    : null;
+  const activeTopicConfig = activeTopic
+    ? CAMPUS_TOPIC_MAP[activeTopic as CampusTopicId]
     : null;
 
   const handleToggleHelpful = async (reviewId: number) => {
@@ -224,54 +233,63 @@ export function UniReviews({
 
       <div className="flex flex-col gap-4">
         {!isLoading && !isError && reviews && reviews.length > 0 && (
-          <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-foreground tabular-nums">
-                {formatCountLabel(filteredReviews.length, "review")}
-              </span>
-              {activeTierConfig && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void setReviewQuery({ tier: null })}
-                  className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: activeTierConfig.color }}
-                  />
-                  <span>{activeTierConfig.label}</span>
-                  <X className="size-3" aria-hidden="true" />
-                </Button>
-              )}
+          <div className="flex flex-col gap-3">
+            <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-foreground tabular-nums">
+                  {formatCountLabel(filteredReviews.length, "review")}
+                </span>
+                {activeTierConfig && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void setReviewQuery({ tier: null })}
+                    className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: activeTierConfig.color }}
+                    />
+                    <span>{activeTierConfig.label}</span>
+                    <X className="size-3" aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+
+              <fieldset
+                aria-label="Sort reviews"
+                className="m-0 inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/40 p-1"
+              >
+                {SORT_LABELS.map((option) => {
+                  const isSelected = sort === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => void setReviewQuery({ sort: option.id })}
+                      className={cn(
+                        "cursor-pointer rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+                        isSelected
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </fieldset>
             </div>
 
-            <fieldset
-              aria-label="Sort reviews"
-              className="m-0 inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/40 p-1"
-            >
-              {SORT_LABELS.map((option) => {
-                const isSelected = sort === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => void setReviewQuery({ sort: option.id })}
-                    className={cn(
-                      "cursor-pointer rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
-                      isSelected
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </fieldset>
+            <TopicChipSelector
+              showAllOption
+              label="Filter reviews by topic"
+              selectedTopic={activeTopic}
+              onSelectTopic={(topic) => void setReviewQuery({ topic })}
+            />
           </div>
         )}
 
@@ -314,16 +332,19 @@ export function UniReviews({
           reviews &&
           reviews.length > 0 &&
           filteredReviews.length === 0 &&
-          activeTierConfig && (
+          (activeTierConfig || activeTopicConfig) && (
             <Empty className="bg-card/50">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <Star aria-hidden="true" />
                 </EmptyMedia>
-                <EmptyTitle>No {activeTierConfig.label} reviews yet</EmptyTitle>
+                <EmptyTitle>
+                  No {activeTierConfig ? `${activeTierConfig.label} ` : ""}
+                  {activeTopicConfig ? `${activeTopicConfig.label} ` : ""}
+                  reviews yet
+                </EmptyTitle>
                 <EmptyDescription>
-                  No students have tagged this campus as{" "}
-                  {activeTierConfig.label}.
+                  No reviews match your current verdict and topic filters.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
@@ -331,9 +352,11 @@ export function UniReviews({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void setReviewQuery({ tier: null })}
+                  onClick={() =>
+                    void setReviewQuery({ tier: null, topic: null })
+                  }
                 >
-                  Show all verdicts
+                  Show all reviews
                 </Button>
               </EmptyContent>
             </Empty>
@@ -345,6 +368,9 @@ export function UniReviews({
             const authorHandle =
               review.users.email?.split("@")[0]?.trim() || "student";
             const tier = SENTIMENT_TIER_MAP[getReviewTierId(review.rating)];
+            const topicConfig = review.topic
+              ? CAMPUS_TOPIC_MAP[review.topic]
+              : null;
 
             return (
               <Card
@@ -367,16 +393,18 @@ export function UniReviews({
                           >
                             @{authorHandle}
                           </span>
-                          <Badge
-                            variant="secondary"
-                            className="gap-1 px-1.5 py-0 text-[11px] font-medium"
-                          >
-                            <CheckCircle2
-                              className="size-3 text-success"
-                              aria-hidden="true"
-                            />
-                            Verified
-                          </Badge>
+                          {review.isVerifiedStudent && (
+                            <Badge
+                              variant="secondary"
+                              className="gap-1 px-1.5 py-0 text-[11px] font-medium"
+                            >
+                              <CheckCircle2
+                                className="size-3 text-success"
+                                aria-hidden="true"
+                              />
+                              Verified Campus
+                            </Badge>
+                          )}
                         </div>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {formatSafeDate(review.created_at)}
@@ -384,20 +412,38 @@ export function UniReviews({
                       </div>
                     </div>
 
-                    <Badge
-                      variant="outline"
-                      className="shrink-0 gap-1.5 tabular-nums"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="size-2 rounded-full"
-                        style={{ backgroundColor: tier.color }}
-                      />
-                      <span>{tier.label}</span>
-                      <span className="text-muted-foreground">
-                        · {formatRating(review.rating)}
-                      </span>
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {topicConfig && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void setReviewQuery({
+                              topic:
+                                activeTopic === topicConfig.id
+                                  ? null
+                                  : topicConfig.id,
+                            })
+                          }
+                          className="cursor-pointer rounded-full border border-border/80 bg-secondary/70 px-2.5 py-0.5 text-[11px] font-medium text-secondary-foreground transition-colors hover:bg-secondary"
+                        >
+                          {topicConfig.label}
+                        </button>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 gap-1.5 tabular-nums"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="size-2 rounded-full"
+                          style={{ backgroundColor: tier.color }}
+                        />
+                        <span>{tier.label}</span>
+                        <span className="text-muted-foreground">
+                          · {formatRating(review.rating)}
+                        </span>
+                      </Badge>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent>

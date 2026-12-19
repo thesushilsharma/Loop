@@ -5,6 +5,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { withRlsDb } from "@/drizzle/db";
 import { reviews, reviewVotes } from "@/drizzle/schema";
 import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
+import { parseCampusTopic } from "@/lib/campus-topics";
 
 type ReviewFormResponse = {
   success: boolean;
@@ -42,6 +43,7 @@ export async function submitReview(
       10,
     );
     const rating = Number.parseInt(formData.get("rating") as string, 10);
+    const topic = parseCampusTopic(formData.get("topic") as string | null);
     const content = formData.get("content") as string;
 
     if (!Number.isInteger(universityId) || universityId <= 0) {
@@ -78,6 +80,7 @@ export async function submitReview(
         universityId,
         authId: user.id,
         rating,
+        topic,
         content: content.trim(),
       });
     });

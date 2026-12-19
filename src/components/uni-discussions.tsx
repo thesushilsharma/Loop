@@ -1,7 +1,13 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowUp, ChevronDown, MessageSquare } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  MessageSquare,
+} from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import {
@@ -14,8 +20,10 @@ import {
   getDiscussionReplies,
   type UniversityDiscussionItem,
 } from "@/app/actions/posts.actions";
+import { TopicChipSelector } from "@/components/topic-chip-selector";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,6 +35,7 @@ import {
 import { ConfirmDeleteButton } from "@/components/ui/confirm-delete-button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -36,6 +45,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useDiscussions } from "@/hooks/useDiscussions";
+import { CAMPUS_TOPIC_MAP, type CampusTopicId } from "@/lib/campus-topics";
 import {
   type DiscussionSortOption,
   discussionSearchParams,
@@ -177,6 +187,18 @@ function DiscussionThreadReplies({
                   >
                     @{reply.authorHandle}
                   </span>
+                  {reply.isVerifiedStudent && (
+                    <Badge
+                      variant="secondary"
+                      className="gap-1 px-1.5 py-0 text-[10px] font-medium"
+                    >
+                      <CheckCircle2
+                        className="size-2.5 text-success"
+                        aria-hidden="true"
+                      />
+                      Verified Campus
+                    </Badge>
+                  )}
                   <span className="shrink-0 text-[11px] text-muted-foreground">
                     · {formatSafeDate(reply.created_at)}
                   </span>
@@ -270,9 +292,8 @@ function DiscussionThreadReplies({
 export function Discussions({ universityId }: { universityId: string }) {
   const queryClient = useQueryClient();
   const { data: posts, isLoading, isError } = useDiscussions(universityId);
-  const [{ discussionSort }, setDiscussionQuery] = useQueryStates(
-    discussionSearchParams,
-  );
+  const [{ discussionSort, discussionTopic }, setDiscussionQuery] =
+    useQueryStates(discussionSearchParams);
   const [expandedPostIds, setExpandedPostIds] = useState<number[]>([]);
   const [votingPostId, setVotingPostId] = useState<number | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<number | null>(null);
@@ -280,13 +301,20 @@ export function Discussions({ universityId }: { universityId: string }) {
 
   const sortedPosts = useMemo(() => {
     if (!posts) return [];
+    const filtered = discussionTopic
+      ? posts.filter((post) => post.topic === discussionTopic)
+      : posts;
     if (discussionSort === "top") {
-      return [...posts].sort(
+      return [...filtered].sort(
         (a, b) => b.vote_count - a.vote_count || b.id - a.id,
       );
     }
-    return posts;
-  }, [posts, discussionSort]);
+    return filtered;
+  }, [posts, discussionTopic, discussionSort]);
+
+  const activeTopicConfig = discussionTopic
+    ? CAMPUS_TOPIC_MAP[discussionTopic as CampusTopicId]
+    : null;
 
   const toggleExpanded = (postId: number) => {
     setExpandedPostIds((prev) =>
@@ -366,37 +394,48 @@ export function Discussions({ universityId }: { universityId: string }) {
 
       <div className="flex flex-col gap-4">
         {!isLoading && !isError && posts && posts.length > 0 && (
-          <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-medium text-foreground tabular-nums">
-              {formatCountLabel(sortedPosts.length, "discussion")}
-            </span>
+          <div className="flex flex-col gap-3">
+            <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-medium text-foreground tabular-nums">
+                {formatCountLabel(sortedPosts.length, "discussion")}
+              </span>
 
-            <fieldset
-              aria-label="Sort discussions"
-              className="m-0 inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/40 p-1"
-            >
-              {DISCUSSION_SORT_LABELS.map((option) => {
-                const isSelected = discussionSort === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() =>
-                      void setDiscussionQuery({ discussionSort: option.id })
-                    }
-                    className={cn(
-                      "cursor-pointer rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
-                      isSelected
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </fieldset>
+              <fieldset
+                aria-label="Sort discussions"
+                className="m-0 inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/40 p-1"
+              >
+                {DISCUSSION_SORT_LABELS.map((option) => {
+                  const isSelected = discussionSort === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        void setDiscussionQuery({ discussionSort: option.id })
+                      }
+                      className={cn(
+                        "cursor-pointer rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+                        isSelected
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </fieldset>
+            </div>
+
+            <TopicChipSelector
+              showAllOption
+              label="Filter discussions by topic"
+              selectedTopic={discussionTopic}
+              onSelectTopic={(topic) =>
+                void setDiscussionQuery({ discussionTopic: topic })
+              }
+            />
           </div>
         )}
 
@@ -436,10 +475,46 @@ export function Discussions({ universityId }: { universityId: string }) {
 
         {!isLoading &&
           !isError &&
+          posts &&
+          posts.length > 0 &&
+          sortedPosts.length === 0 &&
+          activeTopicConfig && (
+            <Empty className="bg-card/50">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MessageSquare aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>
+                  No {activeTopicConfig.label} discussions yet
+                </EmptyTitle>
+                <EmptyDescription>
+                  No threads have been tagged under {activeTopicConfig.label}.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    void setDiscussionQuery({ discussionTopic: null })
+                  }
+                >
+                  Show all topics
+                </Button>
+              </EmptyContent>
+            </Empty>
+          )}
+
+        {!isLoading &&
+          !isError &&
           sortedPosts.map((post) => {
             const authorHandle =
               post.users.email?.split("@")[0]?.trim() || "student";
             const isExpanded = expandedPostIds.includes(post.id);
+            const topicConfig = post.topic
+              ? CAMPUS_TOPIC_MAP[post.topic]
+              : null;
 
             return (
               <Card
@@ -447,22 +522,53 @@ export function Discussions({ universityId }: { universityId: string }) {
                 className="overflow-hidden transition-[border-color,box-shadow] duration-150 ease-out hover:border-primary/35 hover:shadow-sm"
               >
                 <CardHeader className="gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <Avatar className="size-7 shrink-0">
-                      <AvatarFallback className="bg-primary/10 text-[11px] font-semibold text-primary">
-                        {getInitials(undefined, undefined, authorHandle)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      <span
-                        dir="auto"
-                        className="min-w-0 truncate font-medium text-foreground"
-                      >
-                        @{authorHandle}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatSafeDate(post.created_at)}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar className="size-7 shrink-0">
+                        <AvatarFallback className="bg-primary/10 text-[11px] font-semibold text-primary">
+                          {getInitials(undefined, undefined, authorHandle)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <span
+                          dir="auto"
+                          className="min-w-0 truncate font-medium text-foreground"
+                        >
+                          @{authorHandle}
+                        </span>
+                        {post.isVerifiedStudent && (
+                          <Badge
+                            variant="secondary"
+                            className="gap-1 px-1.5 py-0 text-[10px] font-medium"
+                          >
+                            <CheckCircle2
+                              className="size-2.5 text-success"
+                              aria-hidden="true"
+                            />
+                            Verified Campus
+                          </Badge>
+                        )}
+                        <span aria-hidden="true">·</span>
+                        <span>{formatSafeDate(post.created_at)}</span>
+                      </div>
                     </div>
+
+                    {topicConfig && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void setDiscussionQuery({
+                            discussionTopic:
+                              discussionTopic === topicConfig.id
+                                ? null
+                                : topicConfig.id,
+                          })
+                        }
+                        className="cursor-pointer rounded-full border border-border/80 bg-secondary/70 px-2.5 py-0.5 text-[11px] font-medium text-secondary-foreground transition-colors hover:bg-secondary"
+                      >
+                        {topicConfig.label}
+                      </button>
+                    )}
                   </div>
                   <CardTitle
                     dir="auto"

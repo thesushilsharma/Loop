@@ -5,6 +5,7 @@ import {
   parseAsString,
   parseAsStringLiteral,
 } from "nuqs";
+import { CAMPUS_TOPIC_IDS } from "@/lib/campus-topics";
 
 export const UNI_SORT_OPTIONS = ["name", "rating"] as const;
 export type UniSortOption = (typeof UNI_SORT_OPTIONS)[number];
@@ -51,6 +52,7 @@ export type ReviewSortOption = (typeof REVIEW_SORT_OPTIONS)[number];
 
 export const reviewSearchParams = {
   tier: parseAsStringLiteral(REVIEW_TIER_FILTERS),
+  topic: parseAsStringLiteral(CAMPUS_TOPIC_IDS),
   sort: parseAsStringLiteral(REVIEW_SORT_OPTIONS).withDefault("recent"),
 };
 
@@ -58,6 +60,7 @@ export const DISCUSSION_SORT_OPTIONS = ["recent", "top"] as const;
 export type DiscussionSortOption = (typeof DISCUSSION_SORT_OPTIONS)[number];
 
 export const discussionSearchParams = {
+  discussionTopic: parseAsStringLiteral(CAMPUS_TOPIC_IDS),
   discussionSort: parseAsStringLiteral(DISCUSSION_SORT_OPTIONS).withDefault(
     "recent",
   ),

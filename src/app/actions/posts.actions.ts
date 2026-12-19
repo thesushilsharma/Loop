@@ -4,10 +4,16 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { withRlsDb } from "@/drizzle/db";
 import { comments, posts, postVotes, users } from "@/drizzle/schema";
 import { requireAuthUser } from "@/lib/auth/session";
+import {
+  type CampusTopicId,
+  isVerifiedCampusEmail,
+  parseCampusTopic,
+} from "@/lib/campus-topics";
 
 export interface UniversityDiscussionItem {
   id: number;
   title: string;
+  topic: CampusTopicId | null;
   content: string;
   created_at: Date;
   updated_at: Date;
@@ -15,6 +21,7 @@ export interface UniversityDiscussionItem {
   hasUpvoted: boolean;
   comment_count: number;
   isOwner: boolean;
+  isVerifiedStudent: boolean;
   users: {
     email: string;
   };
@@ -26,6 +33,7 @@ export interface DiscussionReplyItem {
   content: string;
   created_at: Date;
   isOwner: boolean;
+  isVerifiedStudent: boolean;
   authorHandle: string;
 }
 
@@ -45,10 +53,12 @@ export async function getPosts(
           id: posts.postId,
           authId: posts.authId,
           title: posts.title,
+          topic: posts.topic,
           content: posts.content,
           created_at: posts.createdAt,
           updated_at: posts.updatedAt,
           authorName: users.name,
+          authorEmail: users.emailId,
         })
         .from(posts)
         .leftJoin(users, eq(posts.authId, users.authId))
@@ -100,14 +110,16 @@ export async function getPosts(
         replyCountMap.set(row.postId, Number(row.count) || 0);
       }
 
-      return rows.map(({ authId, authorName, ...post }) => {
+      return rows.map(({ authId, authorName, authorEmail, topic, ...post }) => {
         const voteSummary = voteMap.get(post.id);
         return {
           ...post,
+          topic: parseCampusTopic(topic),
           vote_count: voteSummary?.voteCount ?? 0,
           hasUpvoted: voteSummary?.hasUpvoted ?? false,
           comment_count: replyCountMap.get(post.id) ?? 0,
           isOwner: authId === user.id,
+          isVerifiedStudent: isVerifiedCampusEmail(authorEmail),
           users: {
             email: authorName?.trim() || "anonymous",
           },
@@ -143,15 +155,17 @@ export async function getDiscussionReplies(
           content: comments.content,
           created_at: comments.createdAt,
           authorName: users.name,
+          authorEmail: users.emailId,
         })
         .from(comments)
         .leftJoin(users, eq(comments.authId, users.authId))
         .where(and(eq(comments.postId, postId)))
         .orderBy(asc(comments.createdAt), asc(comments.commentId));
 
-      return rows.map(({ authId, authorName, ...reply }) => ({
+      return rows.map(({ authId, authorName, authorEmail, ...reply }) => ({
         ...reply,
         isOwner: authId === user.id,
+        isVerifiedStudent: isVerifiedCampusEmail(authorEmail),
         authorHandle: authorName?.trim() || "student",
       }));
     });

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { withRlsDb } from "@/drizzle/db";
 import { comments, posts, postVotes } from "@/drizzle/schema";
 import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
+import { parseCampusTopic } from "@/lib/campus-topics";
 
 type PostFormResult = {
   success: boolean;
@@ -38,6 +39,7 @@ export async function postDiscussion(
 
   const title = formData.get("title") as string;
   const content = formData.get("content") as string;
+  const topic = parseCampusTopic(formData.get("topic") as string | null);
   const universityId = Number.parseInt(
     formData.get("universityId") as string,
     10,
@@ -81,6 +83,7 @@ export async function postDiscussion(
         universityId,
         authId: user.id,
         title: trimmedTitle,
+        topic,
         content: trimmedContent,
       });
     });
