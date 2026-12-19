@@ -1,14 +1,28 @@
 "use server";
 
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { withRlsDb } from "@/drizzle/db";
-import { posts } from "@/drizzle/schema";
+import { comments, posts, postVotes } from "@/drizzle/schema";
 import { ensureAppUserInTx, getCurrentUser } from "@/lib/auth/session";
 
 type PostFormResult = {
   success: boolean;
   message: string;
 };
+
+type ToggleDiscussionVoteResult = {
+  success: boolean;
+  voted?: boolean;
+  error?: string;
+};
+
+type DiscussionActionResult = {
+  success: boolean;
+  error?: string;
+};
+
+const MAX_REPLY_LENGTH = 1000;
 
 export async function postDiscussion(
   _prevState: PostFormResult | undefined,
@@ -82,5 +96,245 @@ export async function postDiscussion(
       success: false,
       message: "Something went wrong. Please try again.",
     };
+  }
+}
+
+export async function toggleDiscussionVote(
+  postId: number,
+): Promise<ToggleDiscussionVoteResult> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return {
+      success: false,
+      error: "You must be signed in to vote on discussions.",
+    };
+  }
+
+  if (!Number.isInteger(postId) || postId <= 0) {
+    return { success: false, error: "Invalid discussion." };
+  }
+
+  try {
+    const result = await withRlsDb({ userId: user.id }, async (tx) => {
+      await ensureAppUserInTx(tx, user);
+
+      const post = await tx
+        .select({ universityId: posts.universityId })
+        .from(posts)
+        .where(eq(posts.postId, postId));
+
+      if (post.length === 0) {
+        return { error: "Discussion not found." as const };
+      }
+
+      const existing = await tx
+        .select({ voteId: postVotes.voteId, isUpvote: postVotes.isUpvote })
+        .from(postVotes)
+        .where(
+          and(eq(postVotes.postId, postId), eq(postVotes.authId, user.id)),
+        );
+
+      let voted: boolean;
+      if (existing.length > 0 && existing[0].isUpvote) {
+        await tx
+          .delete(postVotes)
+          .where(
+            and(eq(postVotes.postId, postId), eq(postVotes.authId, user.id)),
+          );
+        voted = false;
+      } else if (existing.length > 0) {
+        await tx
+          .update(postVotes)
+          .set({ isUpvote: true })
+          .where(
+            and(eq(postVotes.postId, postId), eq(postVotes.authId, user.id)),
+          );
+        voted = true;
+      } else {
+        await tx.insert(postVotes).values({
+          postId,
+          authId: user.id,
+          isUpvote: true,
+        });
+        voted = true;
+      }
+
+      return {
+        error: null,
+        voted,
+        universityId: post[0].universityId,
+      };
+    });
+
+    if (result.error) {
+      return { success: false, error: result.error };
+    }
+
+    revalidatePath(`/account/uni/${result.universityId}`);
+    revalidatePath("/account/suggest");
+    return { success: true, voted: result.voted };
+  } catch (err) {
+    console.error("Failed to toggle discussion vote", err);
+    return { success: false, error: "Failed to update vote." };
+  }
+}
+
+export async function deleteDiscussion(
+  postId: number,
+): Promise<DiscussionActionResult> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return {
+      success: false,
+      error: "You must be signed in to delete a discussion.",
+    };
+  }
+
+  if (!Number.isInteger(postId) || postId <= 0) {
+    return { success: false, error: "Invalid discussion." };
+  }
+
+  try {
+    const deleted = await withRlsDb({ userId: user.id }, (tx) =>
+      tx
+        .delete(posts)
+        .where(and(eq(posts.postId, postId), eq(posts.authId, user.id)))
+        .returning({ universityId: posts.universityId }),
+    );
+
+    if (deleted.length === 0) {
+      return {
+        success: false,
+        error:
+          "Discussion not found or you do not have permission to delete it.",
+      };
+    }
+
+    revalidatePath(`/account/uni/${deleted[0].universityId}`);
+    revalidatePath("/account/suggest");
+    return { success: true };
+  } catch (err) {
+    console.error("Failed to delete discussion", err);
+    return { success: false, error: "Failed to delete discussion." };
+  }
+}
+
+export async function replyToDiscussion(
+  postId: number,
+  content: string,
+): Promise<DiscussionActionResult> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return {
+      success: false,
+      error: "You must be signed in to reply to a discussion.",
+    };
+  }
+
+  if (!Number.isInteger(postId) || postId <= 0) {
+    return { success: false, error: "Invalid discussion." };
+  }
+
+  const trimmed = content?.trim();
+  if (!trimmed) {
+    return { success: false, error: "Reply cannot be empty." };
+  }
+  if (trimmed.length > MAX_REPLY_LENGTH) {
+    return {
+      success: false,
+      error: `Reply must be ${MAX_REPLY_LENGTH} characters or less.`,
+    };
+  }
+
+  try {
+    const result = await withRlsDb({ userId: user.id }, async (tx) => {
+      await ensureAppUserInTx(tx, user);
+
+      const post = await tx
+        .select({ universityId: posts.universityId })
+        .from(posts)
+        .where(eq(posts.postId, postId));
+
+      if (post.length === 0) {
+        return { error: "Discussion not found." as const };
+      }
+
+      await tx.insert(comments).values({
+        postId,
+        authId: user.id,
+        content: trimmed,
+      });
+
+      return { error: null, universityId: post[0].universityId };
+    });
+
+    if (result.error) {
+      return { success: false, error: result.error };
+    }
+
+    revalidatePath(`/account/uni/${result.universityId}`);
+    revalidatePath(`/account/suggest/${postId}`);
+    return { success: true };
+  } catch (err) {
+    console.error("Failed to reply to discussion", err);
+    return { success: false, error: "Failed to post reply." };
+  }
+}
+
+export async function deleteDiscussionReply(
+  commentId: number,
+): Promise<DiscussionActionResult> {
+  const user = await getCurrentUser();
+  if (!user?.id) {
+    return {
+      success: false,
+      error: "You must be signed in to delete a reply.",
+    };
+  }
+
+  if (!Number.isInteger(commentId) || commentId <= 0) {
+    return { success: false, error: "Invalid reply." };
+  }
+
+  try {
+    const result = await withRlsDb({ userId: user.id }, async (tx) => {
+      const deleted = await tx
+        .delete(comments)
+        .where(
+          and(eq(comments.commentId, commentId), eq(comments.authId, user.id)),
+        )
+        .returning({ postId: comments.postId });
+
+      if (deleted.length === 0) {
+        return {
+          error:
+            "Reply not found or you do not have permission to delete it." as const,
+        };
+      }
+
+      const post = await tx
+        .select({ universityId: posts.universityId })
+        .from(posts)
+        .where(eq(posts.postId, deleted[0].postId));
+
+      return {
+        error: null,
+        postId: deleted[0].postId,
+        universityId: post[0]?.universityId ?? null,
+      };
+    });
+
+    if (result.error) {
+      return { success: false, error: result.error };
+    }
+
+    if (result.universityId) {
+      revalidatePath(`/account/uni/${result.universityId}`);
+    }
+    revalidatePath(`/account/suggest/${result.postId}`);
+    return { success: true };
+  } catch (err) {
+    console.error("Failed to delete discussion reply", err);
+    return { success: false, error: "Failed to delete reply." };
   }
 }

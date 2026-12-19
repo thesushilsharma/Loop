@@ -46,3 +46,12 @@ export const reviewSearchParams = {
   tier: parseAsStringLiteral(REVIEW_TIER_FILTERS),
   sort: parseAsStringLiteral(REVIEW_SORT_OPTIONS).withDefault("recent"),
 };
+
+export const DISCUSSION_SORT_OPTIONS = ["recent", "top"] as const;
+export type DiscussionSortOption = (typeof DISCUSSION_SORT_OPTIONS)[number];
+
+export const discussionSearchParams = {
+  discussionSort: parseAsStringLiteral(DISCUSSION_SORT_OPTIONS).withDefault(
+    "recent",
+  ),
+};
