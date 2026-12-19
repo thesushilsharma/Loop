@@ -41,7 +41,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { RatingGauge } from "@/components/ui/rating-gauge";
+import {
+  SentimentMeter,
+  type SentimentSegment,
+} from "@/components/ui/sentiment-meter";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
@@ -52,6 +55,10 @@ import type {
   DashboardUniversityItem,
 } from "@/drizzle/queries/dashboard";
 import { splitUserName } from "@/lib/auth/types";
+import {
+  SENTIMENT_TIER_MAP,
+  type SentimentTierId,
+} from "@/lib/sentiment-tiers";
 import {
   cn,
   formatCount,
@@ -323,30 +330,40 @@ export function DashboardView({
                   universities.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-1 flex-col justify-between gap-5">
-                <div className="flex items-center justify-center rounded-xl border border-border/60 bg-muted/35 py-5">
-                  <RatingGauge
-                    value={overview.platformAverageRating}
-                    size="lg"
-                    showLabel={true}
-                    showEmoji={true}
+              <CardContent className="flex flex-1 flex-col justify-between gap-4">
+                <div className="flex items-center justify-center rounded-xl border border-border/60 bg-muted/25 p-4">
+                  <SentimentMeter
+                    unitLabel="Reviews"
+                    segments={overview.sentimentTiers.map<SentimentSegment>(
+                      (tier) => {
+                        const config =
+                          SENTIMENT_TIER_MAP[tier.id as SentimentTierId];
+                        return {
+                          id: tier.id,
+                          label: tier.label,
+                          count: tier.count,
+                          color: config?.color ?? "var(--primary)",
+                          textClass: config?.textClass ?? "text-primary",
+                        };
+                      },
+                    )}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5">
+                    <p className="text-xs text-muted-foreground">
+                      Average Rating
+                    </p>
+                    <p className="mt-0.5 text-lg font-semibold text-foreground tabular-nums">
+                      {formatRating(overview.platformAverageRating)} / 5
+                    </p>
+                  </div>
                   <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5">
                     <p className="text-xs text-muted-foreground">
                       Featured Campuses
                     </p>
                     <p className="mt-0.5 text-lg font-semibold text-foreground tabular-nums">
                       {formatCount(overview.featuredCount)}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      Student Reviews
-                    </p>
-                    <p className="mt-0.5 text-lg font-semibold text-foreground tabular-nums">
-                      {formatCount(overview.totalReviewCount)}
                     </p>
                   </div>
                 </div>

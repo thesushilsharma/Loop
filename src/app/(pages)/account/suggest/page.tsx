@@ -60,16 +60,34 @@ async function SuggestionsContent() {
   );
 }
 
+function SuggestionsPageSkeleton() {
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-9 w-48" />
+        <Skeleton className="h-5 w-96 max-w-full" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+        <div className="flex flex-col gap-4 md:col-span-2">
+          <Skeleton className="h-14 w-full rounded-xl" />
+          {["s1", "s2", "s3"].map((key) => (
+            <Skeleton key={key} className="h-44 w-full rounded-xl" />
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-80 w-full rounded-xl" />
+          <Skeleton className="h-56 w-full rounded-xl" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SuggestionsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-          <Skeleton className="h-10 w-56" />
-          <Skeleton className="h-48 w-full rounded-xl" />
-        </div>
-      }
-    >
+    <Suspense fallback={<SuggestionsPageSkeleton />}>
       <SuggestionsContent />
     </Suspense>
   );

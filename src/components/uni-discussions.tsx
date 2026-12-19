@@ -26,21 +26,11 @@ export function Discussions({ universityId }: { universityId: string }) {
   const { data: posts, isLoading, isError } = useDiscussions(universityId);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PostForm universityId={universityId} />
 
       <div className="flex flex-col gap-4">
-        {isLoading &&
-          ["a", "b"].map((key) => (
-            <Card key={`discussion-skeleton-${key}`}>
-              <CardHeader>
-                <Skeleton className="h-5 w-1/2" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-12 w-full" />
-              </CardContent>
-            </Card>
-          ))}
+        {isLoading && <Skeleton className="h-[195px] w-full rounded-xl" />}
 
         {isError && (
           <Alert variant="destructive">
@@ -53,7 +43,7 @@ export function Discussions({ universityId }: { universityId: string }) {
         )}
 
         {!isLoading && !isError && posts?.length === 0 && (
-          <Empty>
+          <Empty className="bg-card/50">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <MessageSquare aria-hidden="true" />
@@ -68,37 +58,45 @@ export function Discussions({ universityId }: { universityId: string }) {
 
         {!isLoading &&
           !isError &&
-          posts?.map((post) => (
-            <Card key={post.id}>
-              <CardHeader>
-                <CardTitle
-                  dir="auto"
-                  className="text-base leading-snug wrap-anywhere"
-                >
-                  {post.title}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p
-                  dir="auto"
-                  className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
-                >
-                  {post.content}
-                </p>
-              </CardContent>
-              <CardFooter className="flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                <span dir="auto" className="min-w-0 wrap-anywhere">
-                  {post.users.email.split("@")[0]}
-                </span>
-                <div className="flex shrink-0 items-center gap-3">
-                  <Badge variant="secondary" className="tabular-nums">
-                    {formatCountLabel(post.vote_count, "vote", "votes", true)}
-                  </Badge>
-                  <span>{formatSafeDate(post.created_at)}</span>
-                </div>
-              </CardFooter>
-            </Card>
-          ))}
+          posts?.map((post) => {
+            const authorHandle =
+              post.users.email?.split("@")[0]?.trim() || "student";
+
+            return (
+              <Card
+                key={post.id}
+                className="transition-[border-color,box-shadow] duration-150 ease-out hover:border-primary/35 hover:shadow-sm"
+              >
+                <CardHeader>
+                  <CardTitle
+                    dir="auto"
+                    className="text-base leading-snug wrap-anywhere"
+                  >
+                    {post.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p
+                    dir="auto"
+                    className="text-sm leading-relaxed text-muted-foreground wrap-anywhere"
+                  >
+                    {post.content}
+                  </p>
+                </CardContent>
+                <CardFooter className="flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span dir="auto" className="min-w-0 truncate">
+                    @{authorHandle}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Badge variant="secondary" className="tabular-nums">
+                      {formatCountLabel(post.vote_count, "vote", "votes", true)}
+                    </Badge>
+                    <span>{formatSafeDate(post.created_at)}</span>
+                  </div>
+                </CardFooter>
+              </Card>
+            );
+          })}
       </div>
     </div>
   );

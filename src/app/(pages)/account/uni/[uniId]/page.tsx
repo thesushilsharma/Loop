@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, Globe, MapPin } from "lucide-react";
+import { ArrowLeft, ExternalLink, Globe, MapPin, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -18,27 +18,30 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StarRating } from "@/components/ui/star-rating";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Discussions } from "@/components/uni-discussions";
 import { UniReviews } from "@/components/uni-reviews";
 import { getUniversityById } from "@/drizzle/queries/uni";
 import { verifySession } from "@/lib/auth/session";
-import { formatRating } from "@/lib/utils";
 
 function UniversityDetailSkeleton() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
       <Skeleton className="h-9 w-36" />
       <Skeleton className="h-10 w-72" />
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
-          <Skeleton className="h-72 w-full rounded-xl" />
-          <Skeleton className="h-36 w-full rounded-xl" />
-        </div>
-        <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
+        <div className="flex flex-col gap-6 lg:col-span-2 lg:col-start-1">
+          <Skeleton className="h-64 w-full rounded-xl md:h-80" />
           <Skeleton className="h-48 w-full rounded-xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
+        <div className="flex flex-col gap-6 lg:col-start-3 lg:row-span-2 lg:row-start-1">
+          <Skeleton className="h-40 w-full rounded-xl" />
+          <Skeleton className="h-80 w-full rounded-xl" />
+        </div>
+        <div className="flex flex-col gap-6 lg:col-span-2 lg:col-start-1">
+          <Skeleton className="h-10 w-full rounded-lg sm:w-80" />
+          <Skeleton className="h-[355px] w-full rounded-xl" />
+          <Skeleton className="h-[257px] w-full rounded-xl" />
         </div>
       </div>
     </div>
@@ -80,8 +83,6 @@ async function UniversityContent({
     );
   }
 
-  const numericRating = Number(university.rating) || 0;
-
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
       <div>
@@ -114,10 +115,10 @@ async function UniversityContent({
         </h1>
       </div>
 
-      {/* Grid Layout */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+      {/* Grid Layout: Main content + Tabs share left 2-col rail on lg; sidebar spans right column */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
         {/* Main Content */}
-        <div className="flex flex-col gap-6 lg:col-span-2">
+        <div className="flex flex-col gap-6 lg:col-span-2 lg:col-start-1">
           {/* Hero Image */}
           <div
             className="relative h-64 w-full overflow-hidden rounded-xl border bg-muted bg-cover bg-center shadow-xs md:h-80"
@@ -195,42 +196,41 @@ async function UniversityContent({
         </div>
 
         {/* Sidebar */}
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 lg:col-start-3 lg:row-span-2 lg:row-start-1">
           {/* Quick Info */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Quick Info</CardTitle>
-              <CardDescription>Campus overview and rating</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              {university.address && (
-                <div className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <MapPin
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                  />
-                  <span dir="auto" className="min-w-0 wrap-anywhere">
-                    {university.address}
-                  </span>
-                </div>
-              )}
+          {(university.address || university.studentCount) && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Quick Info</CardTitle>
+                <CardDescription>Campus details and size</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {university.address && (
+                  <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                    <MapPin
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-primary"
+                    />
+                    <span dir="auto" className="min-w-0 wrap-anywhere">
+                      {university.address}
+                    </span>
+                  </div>
+                )}
 
-              <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3">
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Average Rating
-                  </span>
-                  <StarRating rating={numericRating} />
-                </div>
-                <Badge
-                  variant="secondary"
-                  className="shrink-0 text-sm font-semibold tabular-nums"
-                >
-                  {formatRating(numericRating)} / 5
-                </Badge>
-              </div>
-            </CardContent>
-          </Card>
+                {university.studentCount && (
+                  <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                    <Users
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-primary"
+                    />
+                    <span dir="auto" className="min-w-0 wrap-anywhere">
+                      {university.studentCount}
+                    </span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Map */}
           {university.maps && (
@@ -253,21 +253,27 @@ async function UniversityContent({
             </Card>
           )}
         </div>
-      </div>
 
-      {/* Tabs */}
-      <Tabs defaultValue="reviews" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 sm:w-96">
-          <TabsTrigger value="reviews">Reviews</TabsTrigger>
-          <TabsTrigger value="discussions">Discussions</TabsTrigger>
-        </TabsList>
-        <TabsContent value="reviews" className="mt-4">
-          <UniReviews universityId={String(university.universityId)} />
-        </TabsContent>
-        <TabsContent value="discussions" className="mt-4">
-          <Discussions universityId={String(university.universityId)} />
-        </TabsContent>
-      </Tabs>
+        {/* Tabs */}
+        <Tabs
+          defaultValue="reviews"
+          className="w-full gap-6 lg:col-span-2 lg:col-start-1"
+        >
+          <TabsList className="grid w-full grid-cols-2 sm:w-80">
+            <TabsTrigger value="reviews">Reviews</TabsTrigger>
+            <TabsTrigger value="discussions">Discussions</TabsTrigger>
+          </TabsList>
+          <TabsContent value="reviews" className="mt-0">
+            <UniReviews
+              universityId={String(university.universityId)}
+              universityTitle={university.title}
+            />
+          </TabsContent>
+          <TabsContent value="discussions" className="mt-0">
+            <Discussions universityId={String(university.universityId)} />
+          </TabsContent>
+        </Tabs>
+      </div>
     </div>
   );
 }

@@ -14,6 +14,11 @@ import {
   users,
 } from "@/drizzle/schema";
 import { requireAuthUser } from "@/lib/auth/session";
+import {
+  getCampusTierId,
+  SENTIMENT_TIERS,
+  type SentimentTierId,
+} from "@/lib/sentiment-tiers";
 import { formatSafeRelativeTime } from "@/lib/utils";
 
 export interface DashboardStats {
@@ -52,10 +57,17 @@ export interface DashboardRegionSummary {
   reviewCount: number;
 }
 
+export interface DashboardSentimentTier {
+  id: string;
+  label: string;
+  count: number;
+}
+
 export interface DashboardOverview {
   platformAverageRating: number;
   featuredCount: number;
   totalReviewCount: number;
+  sentimentTiers: DashboardSentimentTier[];
   regions: DashboardRegionSummary[];
 }
 
@@ -236,11 +248,15 @@ export async function getDashboardData(): Promise<DashboardData> {
       .sort((a, b) => b.points - a.points)
       .slice(0, 3);
 
-    // Aggregate platform & regional overview metrics directly from campus rows
+    // Aggregate platform, sentiment tier, and regional overview metrics directly from campus rows
     let ratingSum = 0;
     let ratedCampuses = 0;
     let featuredCount = 0;
     let totalReviewCount = 0;
+    let skipCount = 0;
+    let mixedCount = 0;
+    let goForItCount = 0;
+    let topPickCount = 0;
 
     const regionAccumulator = new Map<
       string,
@@ -258,6 +274,11 @@ export async function getDashboardData(): Promise<DashboardData> {
       if (rating > 0) {
         ratingSum += rating;
         ratedCampuses += 1;
+        const tierId: SentimentTierId = getCampusTierId(rating);
+        if (tierId === "top-pick") topPickCount += revCount;
+        else if (tierId === "go-for-it") goForItCount += revCount;
+        else if (tierId === "mixed") mixedCount += revCount;
+        else skipCount += revCount;
       }
       if (uni.featured) featuredCount += 1;
       totalReviewCount += revCount;
@@ -277,6 +298,21 @@ export async function getDashboardData(): Promise<DashboardData> {
       existing.reviewCount += revCount;
       regionAccumulator.set(regionKey, existing);
     }
+
+    const tierCounts: Record<SentimentTierId, number> = {
+      skip: skipCount,
+      mixed: mixedCount,
+      "go-for-it": goForItCount,
+      "top-pick": topPickCount,
+    };
+
+    const sentimentTiers: DashboardSentimentTier[] = SENTIMENT_TIERS.map(
+      (tier) => ({
+        id: tier.id,
+        label: tier.label,
+        count: tierCounts[tier.id],
+      }),
+    );
 
     const platformAverageRating =
       ratedCampuses > 0 ? Number((ratingSum / ratedCampuses).toFixed(1)) : 0;
@@ -359,6 +395,7 @@ export async function getDashboardData(): Promise<DashboardData> {
         platformAverageRating,
         featuredCount,
         totalReviewCount,
+        sentimentTiers,
         regions,
       },
       topContributors,

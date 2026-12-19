@@ -1,6 +1,14 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant data-horizontal (&:where(
+    [data-orientation="horizontal"],
+    [data-horizontal]
+  ));
+@custom-variant data-vertical (&:where(
+    [data-orientation="vertical"],
+    [data-vertical]
+  ));
 
 :root {
   --background: oklch(0.982 0.004 91.446);
@@ -126,6 +134,7 @@
 
 @layer base {
   html {
+    scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
   }

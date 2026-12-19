@@ -11,7 +11,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { RatingGauge } from "@/components/ui/rating-gauge";
 import { StarRating } from "@/components/ui/star-rating";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCountLabel, formatRating } from "@/lib/utils";
@@ -84,53 +83,56 @@ export function HeroCampusPreview() {
           </TabsList>
         </CardHeader>
 
-        {CAMPUS_SAMPLES.map((campus) => (
-          <TabsContent key={campus.id} value={campus.id}>
-            <CardContent className="flex flex-col gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <CardTitle className="min-h-[3.25rem] text-balance text-lg leading-snug">
-                    {campus.name}
-                  </CardTitle>
-                  <CardDescription>{campus.location}</CardDescription>
+        <div className="grid">
+          {CAMPUS_SAMPLES.map((campus) => (
+            <TabsContent
+              key={campus.id}
+              value={campus.id}
+              className="col-start-1 row-start-1"
+            >
+              <CardContent className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <CardTitle className="min-h-[4.25rem] text-balance text-lg leading-snug sm:min-h-[3.25rem]">
+                      {campus.name}
+                    </CardTitle>
+                    <CardDescription>{campus.location}</CardDescription>
+                  </div>
+                  <Badge variant="secondary" className="shrink-0 tabular-nums">
+                    {formatRating(campus.rating)} / 5
+                  </Badge>
                 </div>
-                <Badge variant="secondary" className="shrink-0 tabular-nums">
-                  {formatRating(campus.rating)} / 5
-                </Badge>
-              </div>
 
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                  <StarRating rating={campus.rating} />
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatCountLabel(campus.reviewCount, "review")}
-                  </span>
+                <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <div className="flex items-center gap-2">
+                    <StarRating rating={campus.rating} />
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {formatCountLabel(campus.reviewCount, "review")}
+                    </span>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 text-xs">
+                    Verified campus
+                  </Badge>
                 </div>
-                <RatingGauge
-                  value={campus.rating}
-                  size="sm"
-                  showLabel={false}
-                  showEmoji={false}
-                />
-              </div>
 
-              <blockquote className="min-h-[5.75rem] rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed text-foreground">
-                “{campus.quote}”
-                <footer className="mt-2 text-xs text-muted-foreground">
-                  — {campus.author}
-                </footer>
-              </blockquote>
-            </CardContent>
+                <blockquote className="min-h-[9.5rem] rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed text-foreground sm:min-h-[5.75rem]">
+                  “{campus.quote}”
+                  <footer className="mt-2 text-xs text-muted-foreground">
+                    — {campus.author}
+                  </footer>
+                </blockquote>
+              </CardContent>
 
-            <CardFooter className="mt-6 justify-between border-t pt-4 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <MessageSquare className="size-3.5" aria-hidden="true" />
-                {formatCountLabel(campus.threadCount, "active thread")}
-              </span>
-              <span>Updated by verified students</span>
-            </CardFooter>
-          </TabsContent>
-        ))}
+              <CardFooter className="mt-6 justify-between border-t pt-4 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <MessageSquare className="size-3.5" aria-hidden="true" />
+                  {formatCountLabel(campus.threadCount, "active thread")}
+                </span>
+                <span>Updated by verified students</span>
+              </CardFooter>
+            </TabsContent>
+          ))}
+        </div>
       </Card>
     </Tabs>
   );
