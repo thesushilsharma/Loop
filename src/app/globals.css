@@ -40,6 +40,14 @@
   --chart-3: oklch(0.666 0.157 58.318);
   --chart-4: oklch(0.457 0.215 277.023);
   --chart-5: oklch(0.527 0.137 150.069);
+  --sidebar: oklch(0.992 0.002 91.446);
+  --sidebar-foreground: oklch(0.211 0.025 269.977);
+  --sidebar-primary: oklch(0.488 0.217 264.376);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.956 0.014 266.28);
+  --sidebar-accent-foreground: oklch(0.379 0.138 265.522);
+  --sidebar-border: oklch(0.925 0.011 269.544);
+  --sidebar-ring: oklch(0.488 0.217 264.376);
 }
 
 .dark {
@@ -71,6 +79,14 @@
   --chart-3: oklch(0.837 0.164 84.429);
   --chart-4: oklch(0.68 0.158 276.935);
   --chart-5: oklch(0.8 0.175 151.711);
+  --sidebar: oklch(0.197 0.016 263.5);
+  --sidebar-foreground: oklch(0.973 0.006 264.533);
+  --sidebar-primary: oklch(0.775 0.114 254.624);
+  --sidebar-primary-foreground: oklch(0.165 0.031 263.383);
+  --sidebar-accent: oklch(0.265 0.034 261.5);
+  --sidebar-accent-foreground: oklch(0.882 0.057 254.128);
+  --sidebar-border: oklch(0.301 0.033 264.936);
+  --sidebar-ring: oklch(0.775 0.114 254.624);
 }
 
 @media (color-gamut: p3) {
@@ -78,6 +94,8 @@
     --primary: oklch(0.505 0.245 264.376);
     --ring: oklch(0.505 0.245 264.376);
     --chart-1: oklch(0.505 0.245 264.376);
+    --sidebar-primary: oklch(0.505 0.245 264.376);
+    --sidebar-ring: oklch(0.505 0.245 264.376);
   }
 
   .dark {
@@ -119,6 +137,14 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -202,14 +228,16 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  [data-slot="site-header"] {
+  [data-slot="site-header"],
+  [data-slot="account-topbar"] {
     background-color: var(--background);
     backdrop-filter: none;
   }
 }
 
 @media (prefers-contrast: more) {
-  [data-slot="site-header"] {
+  [data-slot="site-header"],
+  [data-slot="account-topbar"] {
     background-color: var(--background);
     border-bottom-color: var(--foreground);
   }
